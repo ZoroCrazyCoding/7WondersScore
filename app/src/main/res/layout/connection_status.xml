@@ -6,6 +6,6 @@
     android:drawablePadding="8dp"
     android:gravity="center_vertical"
     android:minHeight="48dp"
-    android:text="@string/db_checking"
+    android:visibility="invisible"
     android:textColor="@color/light_text_secondary"
     android:textSize="14sp" />
