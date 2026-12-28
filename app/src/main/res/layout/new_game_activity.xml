@@ -24,43 +24,56 @@
             app:title="New Game"
             app:titleTextColor="#FFD700" />
 
-        <!-- Input numero giocatori (solo 7 Wonders) -->
+        <!-- Player setup (7 Wonders only) -->
         <LinearLayout
-            android:id="@+id/layoutNumPlayers"
+            android:id="@+id/playerSetup"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginTop="16dp">
+            android:orientation="vertical">
 
-            <TextView
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/player_count"
+                    android:labelFor="@id/etNumPlayers"
+                    android:textSize="16sp"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginEnd="8dp"/>
+
+                <EditText
+                    android:id="@+id/etNumPlayers"
+                    android:layout_width="60dp"
+                    android:layout_height="wrap_content"
+                    android:inputType="number"
+                    android:importantForAutofill="no"
+                    android:imeOptions="actionNext"
+                    android:textColor="#FFFFFF"
+                    android:backgroundTint="#FFD700"/>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/playerNames"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <Button
+                android:id="@+id/btnConfirmPlayers"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Number of players (3-7):"
-                android:textSize="16sp"
-                android:textColor="#FFFFFF"
-                android:layout_marginEnd="8dp"/>
-
-            <EditText
-                android:id="@+id/etNumPlayers"
-                android:layout_width="60dp"
-                android:layout_height="wrap_content"
-                android:inputType="number"
-                android:hint="3-7"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#808080"
-                android:backgroundTint="#FFD700"/>
+                android:text="@string/confirm_players"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="12dp"
+                android:backgroundTint="#FFD700"
+                android:textColor="#000000"/>
         </LinearLayout>
-
-        <Button
-            android:id="@+id/btnConfirmPlayers"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Confirm"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="12dp"
-            android:backgroundTint="#FFD700"
-            android:textColor="#000000"/>
 
         <!-- Tabella unica -->
         <HorizontalScrollView
