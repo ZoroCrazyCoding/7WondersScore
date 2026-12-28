@@ -31,6 +31,23 @@
                 android:text="@string/firebase_database" />
 
             <include layout="@layout/connection_status" />
+
+            <TextView
+                style="@style/SettingsHeading"
+                android:layout_marginTop="24dp"
+                android:text="@string/deletion_password" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/password_description"
+                android:textColor="@color/light_text_secondary" />
+
+            <Button
+                android:id="@+id/btnEditPassword"
+                style="@style/SettingsButton"
+                android:text="@string/set_password" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
