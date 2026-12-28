@@ -2,9 +2,10 @@ package com.example.sevenwondersscore;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Map;
+import java.util.List;
 
 import static org.junit.Assert.*;
 
@@ -18,33 +19,26 @@ public class PlayerNamesTest {
 
     @Test
     public void suggestionsAreSortedUniqueAndNonblank() {
-        PlayerNames names = new PlayerNames();
-        Map<String, Object> updates = names.addAll(Arrays.asList(
-                "zoe", "Alice", "  alice ", " \t\u00a0", "bob"));
-        assertEquals(Arrays.asList("Alice", "Bob", "Zoe"), names.sorted());
-        assertEquals(3, updates.size());
-        assertTrue(names.addAll(Arrays.asList("alice", "ZOE")).isEmpty());
+        List<String> names = PlayerNames.suggestions(Arrays.asList(
+                "zoe", "Alice", "  alice ", " \t\u00a0", "bob", "ZOE"));
+        assertEquals(Arrays.asList("Alice", "Bob", "Zoe"), names);
     }
 
     @Test
-    public void failedWritesCanBeRetriedWithoutLosingEarlierNames() {
-        PlayerNames names = new PlayerNames();
-        names.addAll(Collections.singletonList("bob"));
-        Map<String, Object> updates = names.addAll(Arrays.asList("Bob", "alice"));
-        assertEquals(1, updates.size());
-        names.discard(updates);
-        assertEquals(Collections.singletonList("Bob"), names.sorted());
-        assertEquals(updates, names.addAll(Collections.singletonList("alice")));
+    public void deletingAGameRemovesOnlyNamesAbsentFromRemainingGames() {
+        List<String> first = Arrays.asList("Alice", "Bob", "Carlo");
+        List<String> second = Arrays.asList(" bob ", "Dora", "Emma");
+        List<String> both = new ArrayList<>(first);
+        both.addAll(second);
+        assertEquals(Arrays.asList("Alice", "Bob", "Carlo", "Dora", "Emma"),
+                PlayerNames.suggestions(both));
+        assertEquals(Arrays.asList("Bob", "Dora", "Emma"), PlayerNames.suggestions(second));
+        assertTrue(PlayerNames.suggestions(Collections.emptyList()).isEmpty());
     }
 
     @Test
-    public void firebaseKeysAreStableAcrossGamesAndSafeForPunctuation() {
-        PlayerNames first = new PlayerNames();
-        PlayerNames next = new PlayerNames();
-        Map<String, Object> a = first.addAll(Collections.singletonList("a.b/#$[c]"));
-        Map<String, Object> b = next.addAll(Collections.singletonList(" A.B/#$[C] "));
-        assertEquals(a.keySet(), b.keySet());
-        assertTrue(a.keySet().iterator().next().matches("entries/[a-zA-Z0-9-]+"));
-        assertEquals(Collections.singletonList("A.b/#$[c]"), first.sorted());
+    public void punctuationInSavedNamesIsPreserved() {
+        assertEquals(Collections.singletonList("A.b/#$[c]"),
+                PlayerNames.suggestions(Arrays.asList("a.b/#$[c]", " A.B/#$[C] ")));
     }
 }

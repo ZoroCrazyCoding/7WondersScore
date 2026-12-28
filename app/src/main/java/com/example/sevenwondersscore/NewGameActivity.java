@@ -16,6 +16,7 @@ import android.util.Log;
 import com.google.firebase.database.*;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class NewGameActivity extends AppCompatActivity {
@@ -23,7 +24,7 @@ public class NewGameActivity extends AppCompatActivity {
     TableLayout tableMain;
     LinearLayout layoutContainer, playerSetup;
     private final AutoCompleteTextView[] nameFields = new AutoCompleteTextView[7];
-    private PlayerNameStore nameStore;
+    private ValueEventListener namesListener;
     EditText[][] scoreCells;
     Button btnFinished;
     int numPlayers;
@@ -78,9 +79,53 @@ public class NewGameActivity extends AppCompatActivity {
             createTable(null);
             setupFinishedButton();
         } else {
-            nameStore = new PlayerNameStore(this, resultsRef);
             setupPlayerFields(savedInstanceState);
-            nameStore.load(this::refreshSuggestions);
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (playerSetup.getVisibility() == View.VISIBLE) listenForPlayerNames();
+    }
+
+    @Override
+    protected void onStop() {
+        stopListeningForPlayerNames();
+        super.onStop();
+    }
+
+    private void listenForPlayerNames() {
+        namesListener = resultsRef.addValueEventListener(new ValueEventListener() {
+            @Override
+            public void onDataChange(DataSnapshot games) {
+                List<String> saved = new ArrayList<>();
+                for (DataSnapshot game : games.getChildren()) {
+                    for (DataSnapshot player : game.child("players").getChildren()) {
+                        Object name = player.child("name").getValue();
+                        if (name instanceof String) saved.add((String) name);
+                    }
+                }
+                refreshSuggestions(PlayerNames.suggestions(saved));
+            }
+
+            @Override
+            public void onCancelled(DatabaseError error) {
+                refreshSuggestions(Collections.emptyList());
+                Log.e("FirebaseResults", "Error loading player names", error.toException());
+                Toast.makeText(NewGameActivity.this, R.string.player_names_load_error,
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void stopListeningForPlayerNames() {
+        if (namesListener == null) return;
+        resultsRef.removeEventListener(namesListener);
+        namesListener = null;
+        for (AutoCompleteTextView field : nameFields) {
+            field.dismissDropDown();
+            field.setAdapter(null);
         }
     }
 
@@ -144,7 +189,7 @@ public class NewGameActivity extends AppCompatActivity {
                 return;
             }
         }
-        nameStore.save(names);
+        stopListeningForPlayerNames();
         playerSetup.setVisibility(View.GONE);
         createTable(names);
         setupFinishedButton();
@@ -157,17 +202,18 @@ public class NewGameActivity extends AppCompatActivity {
         });
     }
 
-    private void refreshSuggestions() {
+    private void refreshSuggestions(List<String> names) {
         if (isFinishing() || isDestroyed() || playerSetup.getVisibility() != View.VISIBLE) return;
-        List<String> names = nameStore.suggestions();
         for (AutoCompleteTextView field : nameFields) {
             // Each field needs its own filter, even though the source list is shared.
             ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                     android.R.layout.simple_dropdown_item_1line, names);
             field.setAdapter(adapter);
-            if (field.hasWindowFocus() && field.hasFocus() && !names.isEmpty()) {
-                if (field.length() == 0) field.showDropDown();
-                else adapter.getFilter().filter(field.getText(), field);
+            if (names.isEmpty()) {
+                field.dismissDropDown();
+            } else if (field.hasFocus()) {
+                if (field.length() > 0) adapter.getFilter().filter(field.getText(), field);
+                else if (field.hasWindowFocus()) field.showDropDown();
             }
         }
     }
@@ -181,7 +227,7 @@ public class NewGameActivity extends AppCompatActivity {
         tableMain.removeAllViews();
         layoutContainer.removeView(btnFinished);
         playerSetup.setVisibility(View.VISIBLE);
-        refreshSuggestions();
+        listenForPlayerNames();
     }
 
     private TableRow.LayoutParams centeredParams(){
@@ -646,7 +692,6 @@ public class NewGameActivity extends AppCompatActivity {
     }
 
     private void saveGame(String[] names, List<String> winners, String victoryType, boolean saveResults) {
-        if (!isDuel) nameStore.save(names);
         if (!saveResults) return;
         Log.d("FirebaseResults", "=== START SAVING GAME RESULT ===");
 

@@ -7,5 +7,4 @@
     <string name="invalid_player_count">Number of players must be between 3 and 7.</string>
     <string name="missing_player_names">Please enter all player names.</string>
     <string name="player_names_load_error">Couldn’t load saved names. You can still type a name.</string>
-    <string name="player_names_save_error">Couldn’t save names for future games.</string>
 </resources>

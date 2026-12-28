@@ -1,17 +1,14 @@
 package com.example.sevenwondersscore;
 
-import java.nio.charset.StandardCharsets;
 import java.text.Collator;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.Set;
+import java.util.TreeSet;
 
 final class PlayerNames {
-    private final Map<String, String> entries = new HashMap<>();
+    private PlayerNames() {}
 
     static String normalize(String input) {
         StringBuilder name = new StringBuilder();
@@ -30,30 +27,14 @@ final class PlayerNames {
         return name.toString().trim();
     }
 
-    // Merge names locally and return only the new Firebase paths to write.
-    Map<String, Object> addAll(Iterable<String> inputs) {
-        Map<String, Object> additions = new HashMap<>();
-        for (String input : inputs) {
+    // Rebuild from the complete snapshot so a name disappears with its last saved game.
+    static List<String> suggestions(Iterable<String> savedNames) {
+        Set<String> unique = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (String input : savedNames) {
             String name = normalize(input);
-            if (name.isEmpty()) continue;
-
-            // Stable, case-insensitive keys, even for names containing '.', '/', etc.
-            String path = "entries/" + UUID.nameUUIDFromBytes(name.toLowerCase(Locale.ROOT)
-                    .getBytes(StandardCharsets.UTF_8));
-            if (!entries.containsKey(path)) {
-                entries.put(path, name);
-                additions.put(path, name);
-            }
+            if (!name.isEmpty()) unique.add(name);
         }
-        return additions;
-    }
-
-    void discard(Map<String, Object> failedUpdates) {
-        entries.keySet().removeAll(failedUpdates.keySet());
-    }
-
-    List<String> sorted() {
-        List<String> names = new ArrayList<>(entries.values());
+        List<String> names = new ArrayList<>(unique);
         Collections.sort(names, Collator.getInstance());
         return names;
     }
