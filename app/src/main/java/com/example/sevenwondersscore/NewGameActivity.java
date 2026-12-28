@@ -1,8 +1,12 @@
 package com.example.sevenwondersscore;
 
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
@@ -12,12 +16,15 @@ import android.util.Log;
 import com.google.firebase.database.*;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class NewGameActivity extends AppCompatActivity {
 
     TableLayout tableMain;
-    LinearLayout layoutContainer, layoutNumPlayers;
+    LinearLayout layoutContainer, playerSetup;
+    private final AutoCompleteTextView[] nameFields = new AutoCompleteTextView[7];
+    private ValueEventListener namesListener;
     EditText[][] scoreCells;
     Button btnFinished;
     int numPlayers;
@@ -43,13 +50,11 @@ public class NewGameActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayShowHomeEnabled(true);
         }
         if (toolbar.getNavigationIcon() != null) toolbar.getNavigationIcon().setTint(Color.parseColor("#FFD700"));
-        toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
 
         layoutContainer = findViewById(R.id.layoutContainer);
-        layoutNumPlayers = findViewById(R.id.layoutNumPlayers);
+        playerSetup = findViewById(R.id.playerSetup);
         tableMain = findViewById(R.id.tableMain);
-        EditText etNumPlayers = findViewById(R.id.etNumPlayers);
-        Button btnConfirmPlayers = findViewById(R.id.btnConfirmPlayers);
 
         gameType = getIntent().getStringExtra("gameType");
         isDuel = "7wondersduel".equals(gameType);
@@ -70,39 +75,159 @@ public class NewGameActivity extends AppCompatActivity {
 
         if (isDuel) {
             numPlayers = 2;
-            layoutNumPlayers.setVisibility(android.view.View.GONE);
-            btnConfirmPlayers.setVisibility(android.view.View.GONE);
-            createTable();
+            playerSetup.setVisibility(View.GONE);
+            createTable(null);
             setupFinishedButton();
         } else {
-            layoutNumPlayers.setVisibility(android.view.View.VISIBLE);
-            btnConfirmPlayers.setVisibility(android.view.View.VISIBLE);
-            btnConfirmPlayers.setOnClickListener(v -> {
-                String s = etNumPlayers.getText().toString();
-                if (s.isEmpty()) { Toast.makeText(this,"Insert number of players",Toast.LENGTH_SHORT).show(); return; }
-                numPlayers = Integer.parseInt(s);
-                if(numPlayers < 3 || numPlayers > 7) { Toast.makeText(this,"Number of players must be between 3 and 7",Toast.LENGTH_SHORT).show(); return; }
-
-                layoutNumPlayers.setVisibility(android.view.View.GONE);
-                btnConfirmPlayers.setVisibility(android.view.View.GONE);
-                createTable();
-                setupFinishedButton();
-            });
+            setupPlayerFields(savedInstanceState);
         }
     }
 
     @Override
-    public void onBackPressed() {
+    protected void onStart() {
+        super.onStart();
+        if (playerSetup.getVisibility() == View.VISIBLE) listenForPlayerNames();
+    }
+
+    @Override
+    protected void onStop() {
+        stopListeningForPlayerNames();
+        super.onStop();
+    }
+
+    private void listenForPlayerNames() {
+        namesListener = resultsRef.addValueEventListener(new ValueEventListener() {
+            @Override
+            public void onDataChange(DataSnapshot games) {
+                List<String> saved = new ArrayList<>();
+                for (DataSnapshot game : games.getChildren()) {
+                    for (DataSnapshot player : game.child("players").getChildren()) {
+                        Object name = player.child("name").getValue();
+                        if (name instanceof String) saved.add((String) name);
+                    }
+                }
+                refreshSuggestions(PlayerNames.suggestions(saved));
+            }
+
+            @Override
+            public void onCancelled(DatabaseError error) {
+                refreshSuggestions(Collections.emptyList());
+                Log.e("FirebaseResults", "Error loading player names", error.toException());
+                Toast.makeText(NewGameActivity.this, R.string.player_names_load_error,
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void stopListeningForPlayerNames() {
+        if (namesListener == null) return;
+        resultsRef.removeEventListener(namesListener);
+        namesListener = null;
+        for (AutoCompleteTextView field : nameFields) {
+            field.dismissDropDown();
+            field.setAdapter(null);
+        }
+    }
+
+    private void setupPlayerFields(Bundle state) {
+        LinearLayout rows = findViewById(R.id.playerNames);
+        String[] drafts = state == null ? null : state.getStringArray("playerNames");
+        for (int i = 0; i < nameFields.length; i++) {
+            AutoCompleteTextView field = (AutoCompleteTextView) getLayoutInflater()
+                    .inflate(R.layout.player_name_input, rows, false);
+            field.setHint(getString(R.string.player_number, i + 1));
+            field.setVisibility(View.GONE);
+            if (drafts != null) field.setText(drafts[i], false);
+            field.setOnClickListener(v -> {
+                if (field.getAdapter() != null && field.getAdapter().getCount() > 0) {
+                    field.showDropDown();
+                }
+            });
+            rows.addView(field);
+            nameFields[i] = field;
+        }
+
+        EditText count = findViewById(R.id.etNumPlayers);
+        count.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override public void afterTextChanged(Editable text) {
+                int value = text.length() == 1 ? Character.digit(text.charAt(0), 10) : 0;
+                numPlayers = value >= 3 && value <= nameFields.length ? value : 0;
+                for (int i = 0; i < nameFields.length; i++) {
+                    nameFields[i].setVisibility(i < numPlayers ? View.VISIBLE : View.GONE);
+                }
+            }
+        });
+        findViewById(R.id.btnConfirmPlayers).setOnClickListener(v -> confirmPlayers());
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
         if (!isDuel) {
-            if (layoutNumPlayers.getVisibility() == android.view.View.GONE && tableMain.getChildCount() > 0) {
-                layoutNumPlayers.setVisibility(android.view.View.VISIBLE);
-                findViewById(R.id.btnConfirmPlayers).setVisibility(android.view.View.VISIBLE);
-                tableMain.removeAllViews();
-                if (btnFinished != null) btnFinished.setVisibility(android.view.View.GONE);
+            String[] drafts = new String[nameFields.length];
+            for (int i = 0; i < nameFields.length; i++) {
+                drafts[i] = nameFields[i].getText().toString();
+            }
+            state.putStringArray("playerNames", drafts);
+        }
+        super.onSaveInstanceState(state);
+    }
+
+    private void confirmPlayers() {
+        if (numPlayers == 0) {
+            Toast.makeText(this, R.string.invalid_player_count, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] names = new String[numPlayers];
+        for (int i = 0; i < numPlayers; i++) {
+            names[i] = PlayerNames.normalize(nameFields[i].getText().toString());
+            if (names[i].isEmpty()) {
+                nameFields[i].requestFocus();
+                nameFields[i].setError(getString(R.string.missing_player_names));
                 return;
             }
         }
-        super.onBackPressed();
+        stopListeningForPlayerNames();
+        playerSetup.setVisibility(View.GONE);
+        createTable(names);
+        setupFinishedButton();
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                remove();
+                returnToPlayerSetup();
+            }
+        });
+    }
+
+    private void refreshSuggestions(List<String> names) {
+        if (isFinishing() || isDestroyed() || playerSetup.getVisibility() != View.VISIBLE) return;
+        for (AutoCompleteTextView field : nameFields) {
+            // Each field needs its own filter, even though the source list is shared.
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+                    android.R.layout.simple_dropdown_item_1line, names);
+            field.setAdapter(adapter);
+            if (names.isEmpty()) {
+                field.dismissDropDown();
+            } else if (field.hasFocus()) {
+                if (field.length() > 0) adapter.getFilter().filter(field.getText(), field);
+                else if (field.hasWindowFocus()) field.showDropDown();
+            }
+        }
+    }
+
+    private void returnToPlayerSetup() {
+        TableRow header = (TableRow) tableMain.getChildAt(0);
+        for (int i = 0; i < numPlayers; i++) {
+            EditText name = (EditText) header.getChildAt(i + 1);
+            nameFields[i].setText(name.getText(), false);
+        }
+        tableMain.removeAllViews();
+        layoutContainer.removeView(btnFinished);
+        playerSetup.setVisibility(View.VISIBLE);
+        listenForPlayerNames();
     }
 
     private TableRow.LayoutParams centeredParams(){
@@ -111,7 +236,7 @@ public class NewGameActivity extends AppCompatActivity {
         return lp;
     }
 
-    private void createTable() {
+    private void createTable(String[] names) {
         tableMain.removeAllViews();
         duelCheckboxes.clear();
 
@@ -136,7 +261,8 @@ public class NewGameActivity extends AppCompatActivity {
 
         for(int j=0;j<numPlayers;j++){
             EditText etName = new EditText(this);
-            etName.setHint("Player "+(j+1));
+            etName.setHint(getString(R.string.player_number, j + 1));
+            if (names != null) etName.setText(names[j]);
             etName.setGravity(Gravity.CENTER);
             etName.setPadding(16, 8, 16, 8);
             etName.setBackgroundColor(Color.TRANSPARENT);
@@ -351,10 +477,13 @@ public class NewGameActivity extends AppCompatActivity {
         // ===== VALIDAZIONE =====
 
         // 1. Tutti i nomi compilati
+        String[] names = new String[numPlayers];
         for (int j = 0; j < numPlayers; j++) {
             EditText etName = (EditText) headerRow.getChildAt(j + 1);
-            if (etName.getText().toString().trim().isEmpty()) {
-                showErrorDialog("Please enter all player names.");
+            String input = etName.getText().toString();
+            names[j] = isDuel ? input.trim() : PlayerNames.normalize(input);
+            if (names[j].isEmpty()) {
+                showErrorDialog(getString(R.string.missing_player_names));
                 return;
             }
         }
@@ -404,8 +533,7 @@ public class NewGameActivity extends AppCompatActivity {
                     int playerIndex = i / 2;
                     winnerColumn = playerIndex;
                     winnerCheckIndex = i % 2;
-                    EditText etName = (EditText) headerRow.getChildAt(playerIndex + 1);
-                    winner = etName.getText().toString().trim();
+                    winner = names[playerIndex];
                     victoryType = (winnerCheckIndex == 0) ? "military" : "scientific";
                     winners.add(winner);
                     Log.d("FirebaseResults", "Supremacy victory for: " + winner + " (" + victoryType + ")");
@@ -418,12 +546,9 @@ public class NewGameActivity extends AppCompatActivity {
         if (winnerColumn == -1) {
             // Raccogli totali
             int[] totals = new int[numPlayers];
-            String[] names = new String[numPlayers];
             int maxScore = Integer.MIN_VALUE;
 
             for (int j = 0; j < numPlayers; j++) {
-                EditText etName = (EditText) headerRow.getChildAt(j + 1);
-                names[j] = etName.getText().toString().trim();
                 TextView tvTotal = findViewById(1000 + j);
                 totals[j] = Integer.parseInt(tvTotal.getText().toString());
                 if (totals[j] > maxScore) maxScore = totals[j];
@@ -509,33 +634,17 @@ public class NewGameActivity extends AppCompatActivity {
         dialogLayout.setPadding(50, 20, 50, 10);
         dialogLayout.addView(cbSaveResults);
 
-        // Raccogli i nomi attuali per il rematch
-        String[] currentNames = new String[numPlayers];
-        for (int j = 0; j < numPlayers; j++) {
-            EditText etName = (EditText) headerRow.getChildAt(j + 1);
-            currentNames[j] = etName.getText().toString().trim();
-        }
-
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Game finished")
                 .setMessage(message)
                 .setView(dialogLayout)
                 .setPositiveButton("Done", (d, w) -> {
-                    if (cbSaveResults.isChecked()) {
-                        saveGameResultToFirebase(headerRow, finalWinners, finalVictoryType);
-                    }
+                    saveGame(names, finalWinners, finalVictoryType, cbSaveResults.isChecked());
                     finish();
                 })
                 .setNeutralButton("Rematch", (d, w) -> {
-                    if (cbSaveResults.isChecked()) {
-                        saveGameResultToFirebase(headerRow, finalWinners, finalVictoryType);
-                    }
-                    createTable();
-                    TableRow newHeaderRow = (TableRow) tableMain.getChildAt(0);
-                    for (int j = 0; j < numPlayers; j++) {
-                        EditText etName = (EditText) newHeaderRow.getChildAt(j + 1);
-                        etName.setText(currentNames[j]);
-                    }
+                    saveGame(names, finalWinners, finalVictoryType, cbSaveResults.isChecked());
+                    createTable(names);
                 })
                 .setNegativeButton("Cancel", (d, w) -> d.dismiss())
                 .setCancelable(false)
@@ -582,7 +691,8 @@ public class NewGameActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private void saveGameResultToFirebase(TableRow headerRow, List<String> winners, String victoryType) {
+    private void saveGame(String[] names, List<String> winners, String victoryType, boolean saveResults) {
+        if (!saveResults) return;
         Log.d("FirebaseResults", "=== START SAVING GAME RESULT ===");
 
         String gameId = resultsRef.push().getKey();
@@ -603,10 +713,7 @@ public class NewGameActivity extends AppCompatActivity {
         GameResult gameResult = new GameResult(gameId, timestamp, gameType, winnerName, victoryType, numPlayers);
 
         for (int j = 0; j < numPlayers; j++) {
-            EditText etName = (EditText) headerRow.getChildAt(j + 1);
-            String name = etName.getText().toString().isEmpty()
-                    ? "Player " + (j + 1)
-                    : etName.getText().toString();
+            String name = names[j];
 
             TextView tvTotal = findViewById(1000 + j);
             int totalScore = Integer.parseInt(tvTotal.getText().toString());

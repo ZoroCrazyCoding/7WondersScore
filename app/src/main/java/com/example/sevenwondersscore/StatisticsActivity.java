@@ -130,8 +130,12 @@ public class StatisticsActivity extends AppCompatActivity {
                     if(players == null) continue;
 
                     for(GameResult.PlayerResult player : players) {
-                        String playerName = player.getName();
-                        if(playerName == null) continue;
+                        String savedName = player.getName();
+                        if(savedName == null) continue;
+                        // Group older lowercase initials with the new spelling, keeping the
+                        // original name for winner comparisons within the saved result.
+                        String playerName = "7wonders".equals(gameType)
+                                ? PlayerNames.normalize(savedName) : savedName;
 
                         // Crea o recupera le statistiche del giocatore
                         PlayerStats stats = statsMap.get(playerName);
@@ -144,7 +148,7 @@ public class StatisticsActivity extends AppCompatActivity {
                         stats.gamesPlayed++;
 
                         // Verifica se questo giocatore è vincitore (anche in caso di parità)
-                        boolean isWinner = result.isWinner(playerName);
+                        boolean isWinner = result.isWinner(savedName);
 
                         // Incrementa vittorie o sconfitte
                         if(isWinner) {
