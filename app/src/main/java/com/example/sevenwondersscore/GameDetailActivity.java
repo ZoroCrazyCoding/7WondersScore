@@ -12,7 +12,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
 import com.google.firebase.database.DatabaseReference;
-import com.google.firebase.database.FirebaseDatabase;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -58,14 +57,9 @@ public class GameDetailActivity extends AppCompatActivity {
         currentGameResult = (GameResult) getIntent().getSerializableExtra("gameResult");
         gameType = getIntent().getStringExtra("gameType");
 
-        // Riferimento Firebase
-        FirebaseDatabase europeanDatabase = FirebaseDatabase.getInstance(
-                "https://sevenwondersscore-default-rtdb.europe-west1.firebasedatabase.app"
-        );
-        resultsRef = europeanDatabase
-                .getReference("game_results")
-                .child(gameType);
+        resultsRef = GameDatabase.results(this, gameType);
 
+        btnDeleteGame.setEnabled(resultsRef != null);
         if(currentGameResult != null) {
             displayGameDetails(currentGameResult);
         }

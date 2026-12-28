@@ -26,11 +26,57 @@
             android:paddingTop="16dp"
             android:paddingBottom="16dp">
 
-            <TextView
-                style="@style/SettingsHeading"
-                android:text="@string/firebase_database" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/SettingsHeading"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="@string/firebase_database" />
+
+                <ImageButton
+                    android:id="@+id/btnDatabaseInfo"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/db_guide_title"
+                    android:src="@drawable/ic_info" />
+            </LinearLayout>
 
             <include layout="@layout/connection_status" />
+
+            <TextView
+                android:id="@+id/currentDatabase"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/light_text_secondary" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnConfigure"
+                    style="@style/SettingsButton"
+                    android:text="@string/configure" />
+
+                <Button
+                    android:id="@+id/btnDisconnect"
+                    style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/disconnect"
+                    android:textColor="@color/gold" />
+            </LinearLayout>
+
+            <include layout="@layout/database_form" />
 
             <TextView
                 style="@style/SettingsHeading"

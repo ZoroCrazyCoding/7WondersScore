@@ -8,6 +8,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
 public class SettingsActivity extends AppCompatActivity {
+    private DatabaseForm databaseForm;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -23,7 +25,8 @@ public class SettingsActivity extends AppCompatActivity {
             toolbar.getNavigationIcon().setTint(getColor(R.color.gold));
         }
         toolbar.setNavigationOnClickListener(v -> finish());
-        ConnectionStatus.bind(this);
+        databaseForm = new DatabaseForm(this, ConnectionStatus.bind(this));
+        if (state != null) databaseForm.setEditing(state.getBoolean("editingDatabase"));
 
         DeletionPassword password = new DeletionPassword(this);
         Button editPassword = findViewById(R.id.btnEditPassword);
@@ -32,5 +35,17 @@ public class SettingsActivity extends AppCompatActivity {
             editPassword.setText(R.string.change_password);
             Toast.makeText(this, R.string.password_saved, Toast.LENGTH_SHORT).show();
         }));
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean("editingDatabase", databaseForm.isEditing());
+        super.onSaveInstanceState(state);
+    }
+
+    @Override
+    protected void onDestroy() {
+        databaseForm.cancelPending();
+        super.onDestroy();
     }
 }

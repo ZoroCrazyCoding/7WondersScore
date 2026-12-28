@@ -22,6 +22,7 @@ public class StatisticsActivity extends AppCompatActivity {
 
     TableLayout table;
     DatabaseReference resultsRef;
+    private ValueEventListener resultsListener;
     String gameType;
     ProgressBar progressBar;
     TextView tvNoData;
@@ -30,6 +31,12 @@ public class StatisticsActivity extends AppCompatActivity {
     private List<PlayerData> currentPlayersList;
     private String currentSortColumn = "player"; // Default: ordina per nome
     private boolean currentSortAscending = true; // Default: ordine crescente
+
+    @Override
+    protected void onDestroy() {
+        if (resultsListener != null) resultsRef.removeEventListener(resultsListener);
+        super.onDestroy();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,14 +74,12 @@ public class StatisticsActivity extends AppCompatActivity {
             Log.e("StatisticsActivity", "tvNoData not found in layout!");
         }
 
-        // Riferimento Firebase ai game_results (non più statistics)
-        FirebaseDatabase europeanDatabase = FirebaseDatabase.getInstance(
-                "https://sevenwondersscore-default-rtdb.europe-west1.firebasedatabase.app"
-        );
-
-        resultsRef = europeanDatabase
-                .getReference("game_results")
-                .child(gameType);
+        resultsRef = GameDatabase.results(this, gameType);
+        if (resultsRef == null) {
+            tvNoData.setText(R.string.db_setup_required);
+            tvNoData.setVisibility(View.VISIBLE);
+            return;
+        }
 
         Log.d("StatisticsActivity", "Results Reference: " + resultsRef.toString());
         Log.d("StatisticsActivity", "Loading statistics from game results...");
@@ -92,7 +97,7 @@ public class StatisticsActivity extends AppCompatActivity {
             tvNoData.setVisibility(View.GONE);
         }
 
-        resultsRef.addValueEventListener(new ValueEventListener() {
+        resultsListener = resultsRef.addValueEventListener(new ValueEventListener() {
             @Override
             public void onDataChange(DataSnapshot snapshot) {
                 Log.d("StatisticsActivity", "=== onDataChange triggered ===");

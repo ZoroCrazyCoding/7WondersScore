@@ -63,15 +63,7 @@ public class NewGameActivity extends AppCompatActivity {
         Log.d("FirebaseResults", "Game Type received: " + gameType);
         Log.d("FirebaseResults", "Is Duel: " + isDuel);
 
-        FirebaseDatabase europeanDatabase = FirebaseDatabase.getInstance(
-                "https://sevenwondersscore-default-rtdb.europe-west1.firebasedatabase.app"
-        );
-
-        resultsRef = europeanDatabase
-                .getReference("game_results")
-                .child(gameType != null ? gameType : "7wonders");
-
-        Log.d("FirebaseResults", "Results Reference created: " + resultsRef.toString());
+        resultsRef = GameDatabase.results(this, gameType);
 
         if (isDuel) {
             numPlayers = 2;
@@ -96,6 +88,7 @@ public class NewGameActivity extends AppCompatActivity {
     }
 
     private void listenForPlayerNames() {
+        if (resultsRef == null) return;
         namesListener = resultsRef.addValueEventListener(new ValueEventListener() {
             @Override
             public void onDataChange(DataSnapshot games) {
@@ -627,7 +620,9 @@ public class NewGameActivity extends AppCompatActivity {
         CheckBox cbSaveResults = new CheckBox(this);
         cbSaveResults.setText("Save results");
         cbSaveResults.setTextColor(Color.parseColor("#FFFFFF"));
-        cbSaveResults.setChecked(true);
+        cbSaveResults.setChecked(resultsRef != null);
+        cbSaveResults.setEnabled(resultsRef != null);
+        if (resultsRef == null) cbSaveResults.setText(R.string.db_save_disabled);
 
         LinearLayout dialogLayout = new LinearLayout(this);
         dialogLayout.setOrientation(LinearLayout.VERTICAL);
@@ -692,7 +687,7 @@ public class NewGameActivity extends AppCompatActivity {
     }
 
     private void saveGame(String[] names, List<String> winners, String victoryType, boolean saveResults) {
-        if (!saveResults) return;
+        if (!saveResults || resultsRef == null) return;
         Log.d("FirebaseResults", "=== START SAVING GAME RESULT ===");
 
         String gameId = resultsRef.push().getKey();
@@ -740,6 +735,7 @@ public class NewGameActivity extends AppCompatActivity {
                     );
                 } else {
                     Log.e("FirebaseResults", "❌ ERROR saving game result", task.getException());
+                    Toast.makeText(getApplicationContext(), R.string.db_write_failed, Toast.LENGTH_LONG).show();
                 }
             });
         }

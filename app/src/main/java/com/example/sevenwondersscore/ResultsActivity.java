@@ -27,9 +27,16 @@ public class ResultsActivity extends AppCompatActivity {
 
     LinearLayout layoutResults;
     DatabaseReference resultsRef;
+    private ValueEventListener resultsListener;
     String gameType;
     ProgressBar progressBar;
     TextView tvNoData;
+
+    @Override
+    protected void onDestroy() {
+        if (resultsListener != null) resultsRef.removeEventListener(resultsListener);
+        super.onDestroy();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,14 +66,12 @@ public class ResultsActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.progressBar);
         tvNoData = findViewById(R.id.tvNoData);
 
-        // Riferimento Firebase
-        FirebaseDatabase europeanDatabase = FirebaseDatabase.getInstance(
-                "https://sevenwondersscore-default-rtdb.europe-west1.firebasedatabase.app"
-        );
-
-        resultsRef = europeanDatabase
-                .getReference("game_results")
-                .child(gameType);
+        resultsRef = GameDatabase.results(this, gameType);
+        if (resultsRef == null) {
+            tvNoData.setText(R.string.db_setup_required);
+            tvNoData.setVisibility(View.VISIBLE);
+            return;
+        }
 
         Log.d("ResultsActivity", "Loading results for: " + gameType);
 
@@ -75,6 +80,7 @@ public class ResultsActivity extends AppCompatActivity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        if (resultsRef == null) return false;
         // Aggiungi il pulsante Reset nella toolbar
         MenuItem resetItem = menu.add(Menu.NONE, 1, Menu.NONE, "Reset");
         resetItem.setIcon(android.R.drawable.ic_menu_delete);
@@ -202,7 +208,7 @@ public class ResultsActivity extends AppCompatActivity {
         progressBar.setVisibility(View.VISIBLE);
         tvNoData.setVisibility(View.GONE);
 
-        resultsRef.addValueEventListener(new ValueEventListener() {
+        resultsListener = resultsRef.addValueEventListener(new ValueEventListener() {
             @Override
             public void onDataChange(DataSnapshot snapshot) {
                 progressBar.setVisibility(View.GONE);
