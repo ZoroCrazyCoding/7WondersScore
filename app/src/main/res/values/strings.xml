@@ -2,6 +2,14 @@
     <string name="app_name">7WondersScore</string>
     <string name="settings">Settings</string>
     <string name="expansions">Expansions</string>
+    <string name="score_wonders">Wonders</string>
+    <string name="score_coins">Coins</string>
+    <string name="score_military">Military conflicts</string>
+    <string name="score_civilian">Civilian buildings</string>
+    <string name="score_commercial">Commercial buildings</string>
+    <string name="score_scientific">Scientific buildings</string>
+    <string name="score_guilds">Guilds</string>
+    <string name="score_progress">Progress tokens</string>
     <string name="grand_temples">Grand Temples</string>
     <string name="divinities">Divinities</string>
     <string name="no_expansions">No expansions enabled in Settings.</string>

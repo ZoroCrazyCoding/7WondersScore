@@ -373,7 +373,7 @@ public class NewGameActivity extends AppCompatActivity {
             row.setGravity(Gravity.CENTER);
 
             ScoreSheet.Category category = sheet.rows.get(i);
-            row.addView(ScoreSymbol.create(this, category));
+            row.addView(ScoreSymbol.create(this, sheet, category));
 
             for(int j=0;j<numPlayers;j++){
                 EditText etScore = new EditText(this);
@@ -409,7 +409,7 @@ public class NewGameActivity extends AppCompatActivity {
                 scoreCells[i][j] = etScore;
             }
 
-            if (!isDuel) row.addView(ScoreSymbol.create(this, category));
+            if (!isDuel) row.addView(ScoreSymbol.create(this, sheet, category));
 
             tableMain.addView(row);
         }

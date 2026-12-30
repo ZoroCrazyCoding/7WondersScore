@@ -13,14 +13,8 @@ enum ScoreSheet {
     PANTHEON(BLUE, GREEN, YELLOW, GRAND_TEMPLES, DIVINITIES, WONDERS, PROGRESS, COINS, MILITARY);
 
     enum Category {
-        WONDERS("⛰"), COINS("🪙"), MILITARY("⚔️"), BLUE("🟦"), ORANGE("🟧"), GREEN("🟩"),
-        GUILDS("🟪"), YELLOW("🟨"), PROGRESS("🟢"), GRAND_TEMPLES(null), DIVINITIES(null);
-
-        final String symbol;
-
-        Category(String symbol) {
-            this.symbol = symbol;
-        }
+        WONDERS, COINS, MILITARY, BLUE, ORANGE, GREEN, GUILDS, YELLOW, PROGRESS,
+        GRAND_TEMPLES, DIVINITIES
     }
 
     final List<Category> rows;

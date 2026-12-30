@@ -139,7 +139,7 @@ public class GameDetailActivity extends AppCompatActivity {
             row.setPadding(0, 8, 0, 8);
             row.setGravity(Gravity.CENTER);
 
-            row.addView(ScoreSymbol.create(this, category));
+            row.addView(ScoreSymbol.create(this, sheet, category));
 
             for(GameResult.PlayerResult player : result.getPlayers()) {
                 TextView tvScore = new TextView(this);
