@@ -4,13 +4,10 @@ enum Expansion {
     LEADERS("Leaders", false),
     CITIES("Cities", false),
     ARMADA("Armada", false),
-    EDIFICE("Edifice", false),
     BABEL("Babel", false),
-    WONDER_PACK("Wonder Pack", false),
-    LEADERS_ANNIVERSARY("Leaders Anniversary Pack", false),
-    CITIES_ANNIVERSARY("Cities Anniversary Pack", false),
-    PANTHEON("Pantheon", true),
-    AGORA("Agora", true);
+    EDIFICE("Edifice", false),
+    AGORA("Agora", true),
+    PANTHEON("Pantheon", true);
 
     static final String PREFERENCES = "expansions";
     final String label;
