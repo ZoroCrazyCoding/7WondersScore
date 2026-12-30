@@ -92,6 +92,35 @@
                 android:id="@+id/btnEditPassword"
                 style="@style/SettingsButton"
                 android:text="@string/set_password" />
+
+            <TextView
+                style="@style/SettingsHeading"
+                android:layout_marginTop="24dp"
+                android:text="@string/expansions" />
+
+            <TextView
+                style="@style/DatabaseLabel"
+                android:text="@string/expansions_description" />
+
+            <TextView
+                style="@style/ExpansionGroupHeading"
+                android:text="@string/seven_wonders" />
+
+            <LinearLayout
+                android:id="@+id/wondersExpansions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                style="@style/ExpansionGroupHeading"
+                android:text="@string/seven_wonders_duel" />
+
+            <LinearLayout
+                android:id="@+id/duelExpansions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

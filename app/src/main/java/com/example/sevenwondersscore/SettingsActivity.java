@@ -1,7 +1,10 @@
 package com.example.sevenwondersscore;
 
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -35,6 +38,20 @@ public class SettingsActivity extends AppCompatActivity {
             editPassword.setText(R.string.change_password);
             Toast.makeText(this, R.string.password_saved, Toast.LENGTH_SHORT).show();
         }));
+
+        SharedPreferences preferences = getSharedPreferences(Expansion.PREFERENCES, MODE_PRIVATE);
+        for (Expansion expansion : Expansion.values()) {
+            LinearLayout group = findViewById(expansion.duel
+                    ? R.id.duelExpansions : R.id.wondersExpansions);
+            CheckBox option = (CheckBox) getLayoutInflater().inflate(R.layout.expansion_option, group, false);
+            option.setText(expansion.label);
+            option.setEnabled(expansion.supported());
+            if (!option.isEnabled()) option.setAlpha(0.55f);
+            option.setChecked(expansion.supported() && preferences.getBoolean(expansion.name(), false));
+            option.setOnCheckedChangeListener((button, checked) ->
+                    preferences.edit().putBoolean(expansion.name(), checked).apply());
+            group.addView(option);
+        }
     }
 
     @Override

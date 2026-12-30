@@ -1,5 +1,6 @@
 package com.example.sevenwondersscore;
 
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -23,6 +24,7 @@ public class NewGameActivity extends AppCompatActivity {
 
     TableLayout tableMain;
     LinearLayout layoutContainer, playerSetup;
+    private final ArrayList<String> selectedExpansions = new ArrayList<>();
     private final AutoCompleteTextView[] nameFields = new AutoCompleteTextView[7];
     private ValueEventListener namesListener;
     EditText[][] scoreCells;
@@ -64,6 +66,7 @@ public class NewGameActivity extends AppCompatActivity {
         Log.d("FirebaseResults", "Is Duel: " + isDuel);
 
         resultsRef = GameDatabase.results(this, gameType);
+        setupExpansions(savedInstanceState);
 
         if (isDuel) {
             numPlayers = 2;
@@ -122,6 +125,24 @@ public class NewGameActivity extends AppCompatActivity {
         }
     }
 
+    private void setupExpansions(Bundle state) {
+        LinearLayout group = findViewById(R.id.expansionSetup);
+        SharedPreferences preferences = getSharedPreferences(Expansion.PREFERENCES, MODE_PRIVATE);
+        List<String> draft = state == null ? null : state.getStringArrayList("selectedExpansions");
+        for (Expansion expansion : Expansion.values()) {
+            if (!expansion.availableFor(isDuel, preferences.getBoolean(expansion.name(), false))) continue;
+            CheckBox option = (CheckBox) getLayoutInflater().inflate(R.layout.expansion_option, group, false);
+            option.setText(expansion.label);
+            option.setOnCheckedChangeListener((button, checked) -> {
+                if (checked) selectedExpansions.add(expansion.label);
+                else selectedExpansions.remove(expansion.label);
+            });
+            option.setChecked(draft != null && draft.contains(expansion.label));
+            group.addView(option);
+            group.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void setupPlayerFields(Bundle state) {
         LinearLayout rows = findViewById(R.id.playerNames);
         String[] drafts = state == null ? null : state.getStringArray("playerNames");
@@ -158,6 +179,7 @@ public class NewGameActivity extends AppCompatActivity {
 
     @Override
     protected void onSaveInstanceState(Bundle state) {
+        state.putStringArrayList("selectedExpansions", new ArrayList<>(selectedExpansions));
         if (!isDuel) {
             String[] drafts = new String[nameFields.length];
             for (int i = 0; i < nameFields.length; i++) {
