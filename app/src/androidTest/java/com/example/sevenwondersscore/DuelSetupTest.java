@@ -28,8 +28,8 @@ public class DuelSetupTest {
                 assertTrue(game.findViewById(R.id.expansionSetup).isShown());
                 LinearLayout players = game.findViewById(R.id.playerNames);
                 assertEquals(2, players.getChildCount());
-                AutoCompleteTextView first = (AutoCompleteTextView) players.getChildAt(0);
-                AutoCompleteTextView second = (AutoCompleteTextView) players.getChildAt(1);
+                AutoCompleteTextView first = players.getChildAt(0).findViewById(R.id.playerName);
+                AutoCompleteTextView second = players.getChildAt(1).findViewById(R.id.playerName);
                 first.setText("  anna-maria ");
                 game.findViewById(R.id.btnConfirmPlayers).performClick();
                 assertNotNull(second.getError());
@@ -52,7 +52,8 @@ public class DuelSetupTest {
                 game.getOnBackPressedDispatcher().onBackPressed();
                 assertTrue(game.playerSetup.isShown());
                 LinearLayout players = game.findViewById(R.id.playerNames);
-                assertEquals("Anna-Maria", ((TextView) players.getChildAt(0)).getText().toString());
+                TextView first = players.getChildAt(0).findViewById(R.id.playerName);
+                assertEquals("Anna-Maria", first.getText().toString());
             });
         }
     }

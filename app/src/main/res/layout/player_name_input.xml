@@ -1,13 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<AutoCompleteTextView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="48dp"
-    android:hint="@string/player_name"
-    android:inputType="textPersonName|textCapWords"
-    android:singleLine="true"
-    android:completionThreshold="1"
-    android:popupBackground="@color/dark_card"
-    android:backgroundTint="@color/gold"
-    android:textColor="@color/light_text"
-    android:textColorHint="@color/light_text_secondary" />
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <AutoCompleteTextView
+        android:id="@+id/playerName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:minHeight="48dp"
+        android:saveEnabled="false"
+        android:hint="@string/player_name"
+        android:inputType="textPersonName|textCapWords"
+        android:singleLine="true"
+        android:completionThreshold="1"
+        android:popupBackground="@color/dark_card"
+        android:backgroundTint="@color/gold"
+        android:textColor="@color/light_text"
+        android:textColorHint="@color/light_text_secondary" />
+
+    <ImageButton
+        android:id="@+id/btnSavedNames"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_arrow_drop_down" />
+</LinearLayout>

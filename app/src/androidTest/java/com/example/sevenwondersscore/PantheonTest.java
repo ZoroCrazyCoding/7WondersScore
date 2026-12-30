@@ -35,8 +35,10 @@ public class PantheonTest {
                 assertFalse(option.isChecked());
                 option.performClick();
                 LinearLayout names = game.findViewById(R.id.playerNames);
-                ((TextView) names.getChildAt(0)).setText("Ada");
-                ((TextView) names.getChildAt(1)).setText("Leo");
+                TextView first = names.getChildAt(0).findViewById(R.id.playerName);
+                TextView second = names.getChildAt(1).findViewById(R.id.playerName);
+                first.setText("Ada");
+                second.setText("Leo");
                 game.findViewById(R.id.btnConfirmPlayers).performClick();
                 assertEquals(9, game.scoreCells.length);
                 game.scoreCells[3][0].setText("12");

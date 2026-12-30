@@ -64,6 +64,7 @@
     <string name="confirm_players">Confirm</string>
     <string name="player_name">Player name</string>
     <string name="player_number">Player %1$d</string>
+    <string name="show_saved_names">Show saved names for player %1$d</string>
     <string name="invalid_player_count">Number of players must be between 3 and 7.</string>
     <string name="missing_player_names">Please enter all player names.</string>
     <string name="player_names_load_error">Couldn’t load saved names. You can still type a name.</string>

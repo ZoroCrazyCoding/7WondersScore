@@ -25,6 +25,7 @@ public class NewGameActivity extends AppCompatActivity {
     TableLayout tableMain;
     LinearLayout layoutContainer, playerSetup;
     private final ArrayList<String> selectedExpansions = new ArrayList<>();
+    private LinearLayout nameRows;
     private AutoCompleteTextView[] nameFields;
     private EditText[] playerHeaders;
     private ValueEventListener namesListener;
@@ -97,6 +98,7 @@ public class NewGameActivity extends AppCompatActivity {
         namesListener = resultsRef.addValueEventListener(new ValueEventListener() {
             @Override
             public void onDataChange(DataSnapshot games) {
+                if (namesListener != this) return;
                 List<String> saved = new ArrayList<>();
                 for (DataSnapshot game : games.getChildren()) {
                     for (DataSnapshot player : game.child("players").getChildren()) {
@@ -109,6 +111,7 @@ public class NewGameActivity extends AppCompatActivity {
 
             @Override
             public void onCancelled(DatabaseError error) {
+                if (namesListener != this) return;
                 refreshSuggestions(Collections.emptyList());
                 Log.e("FirebaseResults", "Error loading player names", error.toException());
                 Toast.makeText(NewGameActivity.this, R.string.player_names_load_error,
@@ -121,11 +124,7 @@ public class NewGameActivity extends AppCompatActivity {
         if (namesListener == null) return;
         resultsRef.removeEventListener(namesListener);
         namesListener = null;
-        for (AutoCompleteTextView field : nameFields) {
-            field.dismissDropDown();
-            field.setOnClickListener(null);
-            field.setAdapter(null);
-        }
+        refreshSuggestions(Collections.emptyList());
     }
 
     private void setupExpansions(Bundle state) {
@@ -151,18 +150,21 @@ public class NewGameActivity extends AppCompatActivity {
     }
 
     private void setupPlayerFields(Bundle state) {
-        LinearLayout rows = findViewById(R.id.playerNames);
+        nameRows = findViewById(R.id.playerNames);
         String[] drafts = state == null ? null : state.getStringArray("playerNames");
         nameFields = new AutoCompleteTextView[isDuel ? 2 : 7];
         for (int i = 0; i < nameFields.length; i++) {
-            AutoCompleteTextView field = (AutoCompleteTextView) getLayoutInflater()
-                    .inflate(R.layout.player_name_input, rows, false);
+            View row = getLayoutInflater().inflate(R.layout.player_name_input, nameRows, false);
+            AutoCompleteTextView field = row.findViewById(R.id.playerName);
             field.setHint(getString(R.string.player_number, i + 1));
-            field.setVisibility(isDuel ? View.VISIBLE : View.GONE);
+            row.findViewById(R.id.btnSavedNames).setContentDescription(
+                    getString(R.string.show_saved_names, i + 1));
+            row.setVisibility(isDuel ? View.VISIBLE : View.GONE);
             if (drafts != null) field.setText(drafts[i], false);
-            rows.addView(field);
+            nameRows.addView(row);
             nameFields[i] = field;
         }
+        refreshSuggestions(Collections.emptyList());
 
         findViewById(R.id.btnConfirmPlayers).setOnClickListener(v -> confirmPlayers());
         if (isDuel) {
@@ -181,7 +183,7 @@ public class NewGameActivity extends AppCompatActivity {
                 int value = text.length() == 1 ? Character.digit(text.charAt(0), 10) : 0;
                 numPlayers = value >= 3 && value <= nameFields.length ? value : 0;
                 for (int i = 0; i < nameFields.length; i++) {
-                    nameFields[i].setVisibility(i < numPlayers ? View.VISIBLE : View.GONE);
+                    nameRows.getChildAt(i).setVisibility(i < numPlayers ? View.VISIBLE : View.GONE);
                 }
             }
         });
@@ -241,22 +243,36 @@ public class NewGameActivity extends AppCompatActivity {
         });
     }
 
-    private void refreshSuggestions(List<String> names) {
-        if (isFinishing() || isDestroyed() || playerSetup.getVisibility() != View.VISIBLE) return;
-        for (AutoCompleteTextView field : nameFields) {
+    void refreshSuggestions(List<String> names) {
+        for (int i = 0; i < nameFields.length; i++) {
+            AutoCompleteTextView field = nameFields[i];
+            View arrow = nameRows.getChildAt(i).findViewById(R.id.btnSavedNames);
+            arrow.setEnabled(!names.isEmpty());
+            arrow.setAlpha(names.isEmpty() ? 0.4f : 1f);
+            if (names.isEmpty()) {
+                field.dismissDropDown();
+                field.setOnClickListener(null);
+                field.setAdapter(null);
+                arrow.setOnClickListener(null);
+                continue;
+            }
+
             // Each field needs its own filter, even though the source list is shared.
             ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                     android.R.layout.simple_dropdown_item_1line, names);
             field.setAdapter(adapter);
-            // Tapping again after typing or selecting a name reopens the complete list.
-            field.setOnClickListener(v -> adapter.getFilter().filter(null, count -> {
-                if (count > 0 && field.hasFocus() && field.getAdapter() == adapter) {
-                    field.showDropDown();
-                }
-            }));
-            if (names.isEmpty()) {
-                field.dismissDropDown();
-            } else if (field.hasFocus()) {
+            View.OnClickListener showAll = v -> {
+                field.requestFocus();
+                // Reset the filter without clearing the name the player already entered.
+                adapter.getFilter().filter(null, count -> {
+                    if (count > 0 && field.hasFocus() && field.isShown() && field.getAdapter() == adapter) {
+                        field.showDropDown();
+                    }
+                });
+            };
+            field.setOnClickListener(showAll);
+            arrow.setOnClickListener(showAll);
+            if (field.hasFocus()) {
                 if (field.length() > 0) adapter.getFilter().filter(field.getText(), field);
                 else if (field.hasWindowFocus()) field.showDropDown();
             }
