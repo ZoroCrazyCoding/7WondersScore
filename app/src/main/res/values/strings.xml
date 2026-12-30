@@ -2,6 +2,8 @@
     <string name="app_name">7WondersScore</string>
     <string name="settings">Settings</string>
     <string name="expansions">Expansions</string>
+    <string name="no_expansions">No expansions enabled in Settings.</string>
+    <string name="players">Players</string>
     <string name="expansions_description">Choose which expansions to show in New Game on this device.</string>
     <string name="seven_wonders">7 Wonders</string>
     <string name="seven_wonders_duel">7 Wonders Duel</string>

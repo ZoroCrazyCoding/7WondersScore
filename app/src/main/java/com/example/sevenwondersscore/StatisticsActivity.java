@@ -14,9 +14,9 @@ import com.google.firebase.database.*;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 public class StatisticsActivity extends AppCompatActivity {
 
@@ -123,7 +123,7 @@ public class StatisticsActivity extends AppCompatActivity {
                 }
 
                 // Mappa per raccogliere le statistiche di ogni giocatore
-                Map<String, PlayerStats> statsMap = new HashMap<>();
+                Map<String, PlayerStats> statsMap = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
                 // Scorri tutti i game results e calcola le statistiche
                 for(DataSnapshot gameSnap : snapshot.getChildren()) {
@@ -139,8 +139,8 @@ public class StatisticsActivity extends AppCompatActivity {
                         if(savedName == null) continue;
                         // Group older lowercase initials with the new spelling, keeping the
                         // original name for winner comparisons within the saved result.
-                        String playerName = "7wonders".equals(gameType)
-                                ? PlayerNames.normalize(savedName) : savedName;
+                        String playerName = PlayerNames.normalize(savedName);
+                        if (playerName.isEmpty()) continue;
 
                         // Crea o recupera le statistiche del giocatore
                         PlayerStats stats = statsMap.get(playerName);
