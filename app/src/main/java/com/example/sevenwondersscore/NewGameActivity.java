@@ -27,6 +27,7 @@ public class NewGameActivity extends AppCompatActivity {
     private final ArrayList<String> selectedExpansions = new ArrayList<>();
     private LinearLayout nameRows;
     private AutoCompleteTextView[] nameFields;
+    private ListPopupWindow savedNamesPopup;
     private EditText[] playerHeaders;
     private ValueEventListener namesListener;
     EditText[][] scoreCells;
@@ -121,6 +122,7 @@ public class NewGameActivity extends AppCompatActivity {
     }
 
     private void stopListeningForPlayerNames() {
+        savedNamesPopup.dismiss();
         if (namesListener == null) return;
         resultsRef.removeEventListener(namesListener);
         namesListener = null;
@@ -151,14 +153,18 @@ public class NewGameActivity extends AppCompatActivity {
 
     private void setupPlayerFields(Bundle state) {
         nameRows = findViewById(R.id.playerNames);
+        savedNamesPopup = new ListPopupWindow(this);
+        savedNamesPopup.setModal(true);
+        savedNamesPopup.setBackgroundDrawable(getDrawable(R.color.dark_card));
         String[] drafts = state == null ? null : state.getStringArray("playerNames");
         nameFields = new AutoCompleteTextView[isDuel ? 2 : 7];
         for (int i = 0; i < nameFields.length; i++) {
             View row = getLayoutInflater().inflate(R.layout.player_name_input, nameRows, false);
             AutoCompleteTextView field = row.findViewById(R.id.playerName);
             field.setHint(getString(R.string.player_number, i + 1));
-            row.findViewById(R.id.btnSavedNames).setContentDescription(
-                    getString(R.string.show_saved_names, i + 1));
+            View arrow = row.findViewById(R.id.btnSavedNames);
+            arrow.setContentDescription(getString(R.string.show_saved_names, i + 1));
+            arrow.setOnClickListener(v -> showSavedNames(row, field));
             row.setVisibility(isDuel ? View.VISIBLE : View.GONE);
             if (drafts != null) field.setText(drafts[i], false);
             nameRows.addView(row);
@@ -243,7 +249,22 @@ public class NewGameActivity extends AppCompatActivity {
         });
     }
 
+    private void showSavedNames(View row, AutoCompleteTextView field) {
+        // The autocomplete popup can close below its typing threshold, even after showDropDown().
+        for (AutoCompleteTextView input : nameFields) input.dismissDropDown();
+        savedNamesPopup.setAnchorView(row);
+        savedNamesPopup.setOnItemClickListener((parent, view, position, id) -> {
+            String name = (String) parent.getItemAtPosition(position);
+            field.setText(name, false);
+            field.setSelection(name.length());
+            savedNamesPopup.dismiss();
+        });
+        savedNamesPopup.show();
+    }
+
     void refreshSuggestions(List<String> names) {
+        if (names.isEmpty()) savedNamesPopup.dismiss();
+        savedNamesPopup.setAdapter(new ArrayAdapter<>(this, R.layout.player_name_option, names));
         for (int i = 0; i < nameFields.length; i++) {
             AutoCompleteTextView field = nameFields[i];
             View arrow = nameRows.getChildAt(i).findViewById(R.id.btnSavedNames);
@@ -253,28 +274,21 @@ public class NewGameActivity extends AppCompatActivity {
                 field.dismissDropDown();
                 field.setOnClickListener(null);
                 field.setAdapter(null);
-                arrow.setOnClickListener(null);
                 continue;
             }
 
             // Each field needs its own filter, even though the source list is shared.
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                    android.R.layout.simple_dropdown_item_1line, names);
+            ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.player_name_option, names);
             field.setAdapter(adapter);
-            View.OnClickListener showAll = v -> {
-                field.requestFocus();
-                // Reset the filter without clearing the name the player already entered.
-                adapter.getFilter().filter(null, count -> {
-                    if (count > 0 && field.hasFocus() && field.isShown() && field.getAdapter() == adapter) {
-                        field.showDropDown();
-                    }
-                });
-            };
-            field.setOnClickListener(showAll);
-            arrow.setOnClickListener(showAll);
-            if (field.hasFocus()) {
-                if (field.length() > 0) adapter.getFilter().filter(field.getText(), field);
-                else if (field.hasWindowFocus()) field.showDropDown();
+            // Tapping the text still reopens suggestions for editing an existing name.
+            field.setOnClickListener(v -> adapter.getFilter().filter(null, count -> {
+                if (count > 0 && field.hasFocus() && field.isShown()
+                        && field.getAdapter() == adapter && !savedNamesPopup.isShowing()) {
+                    field.showDropDown();
+                }
+            }));
+            if (field.hasFocus() && field.length() > 0) {
+                adapter.getFilter().filter(field.getText(), field);
             }
         }
     }

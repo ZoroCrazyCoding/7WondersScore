@@ -23,6 +23,7 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withHint;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.*;
@@ -46,12 +47,18 @@ public class PlayerNameDropdownTest {
         try (ActivityScenario<NewGameActivity> scenario = ActivityScenario.launch(intent)) {
             scenario.onActivity(game -> game.refreshSuggestions(Arrays.asList("Ada", "Zoe")));
             onView(withHint("Player 1")).perform(click(), typeText("Ad"));
+            scenario.onActivity(game -> {
+                LinearLayout rows = game.findViewById(R.id.playerNames);
+                AutoCompleteTextView field = rows.getChildAt(0).findViewById(R.id.playerName);
+                assertEquals(1, field.getAdapter().getCount());
+                assertEquals("Ada", field.getAdapter().getItem(0));
+            });
             onData(is("Ada")).inRoot(isPlatformPopup()).perform(click());
+            onView(withContentDescription("Show saved names for player 1")).perform(click());
             scenario.onActivity(game -> {
                 LinearLayout rows = game.findViewById(R.id.playerNames);
                 View row = rows.getChildAt(0);
                 AutoCompleteTextView field = row.findViewById(R.id.playerName);
-                row.findViewById(R.id.btnSavedNames).performClick();
                 assertEquals("Ada", field.getText().toString());
             });
             onData(is("Zoe")).inRoot(isPlatformPopup()).perform(click());
@@ -77,24 +84,22 @@ public class PlayerNameDropdownTest {
                     ((EditText) game.findViewById(R.id.etNumPlayers)).setText("3");
                     assertEquals(View.GONE, rows.getChildAt(3).getVisibility());
                 }
-                AutoCompleteTextView first = rows.getChildAt(0).findViewById(R.id.playerName);
-                first.setText("Ada", false);
                 View arrow = rows.getChildAt(1).findViewById(R.id.btnSavedNames);
                 game.refreshSuggestions(Collections.emptyList());
                 assertFalse(arrow.isEnabled());
                 game.refreshSuggestions(names);
                 assertTrue(arrow.isShown());
                 assertTrue(arrow.isEnabled());
-                arrow.performClick();
             });
 
-            // Espresso scrolls the popup to the last entry before clicking it.
+            // Tap the arrow before any name field has been touched or filled in.
+            onView(withContentDescription("Show saved names for player 2")).perform(click());
             onData(is("Zoe")).inRoot(isPlatformPopup()).perform(click());
             scenario.onActivity(game -> {
                 LinearLayout rows = game.findViewById(R.id.playerNames);
                 AutoCompleteTextView first = rows.getChildAt(0).findViewById(R.id.playerName);
                 AutoCompleteTextView second = rows.getChildAt(1).findViewById(R.id.playerName);
-                assertEquals("Ada", first.getText().toString());
+                assertEquals("", first.getText().toString());
                 assertEquals("Zoe", second.getText().toString());
             });
         }
