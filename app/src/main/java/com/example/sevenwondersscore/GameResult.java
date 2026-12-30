@@ -12,6 +12,19 @@ public class GameResult implements Serializable {
     public String victoryType; // "points", "military", "scientific"
     public int numPlayers;
     public List<PlayerResult> players;
+    public List<String> expansions = new ArrayList<>();
+
+    String expansionLabel() {
+        StringBuilder label = new StringBuilder();
+        if (expansions != null) {
+            for (String expansion : expansions) {
+                if (expansion == null || expansion.isEmpty()) continue;
+                if (label.length() > 0) label.append(" + ");
+                label.append(expansion);
+            }
+        }
+        return label.toString();
+    }
 
     public GameResult() {
         this.players = new ArrayList<>();
@@ -64,6 +77,8 @@ public class GameResult implements Serializable {
         public String name;
         public int totalScore;
         public List<Integer> categoryScores; // punteggi per ogni categoria
+        public Integer grandTemples;
+        public Integer divinities;
 
         public PlayerResult() {
             this.categoryScores = new ArrayList<>();

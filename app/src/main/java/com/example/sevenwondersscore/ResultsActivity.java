@@ -283,6 +283,8 @@ public class ResultsActivity extends AppCompatActivity {
         } else {
             winnerText = "🏆 Winner: " + result.getWinnerName();
         }
+        String expansions = result.expansionLabel();
+        if (!expansions.isEmpty()) winnerText += "  ·  " + expansions;
         tvWinner.setText(winnerText);
         tvWinner.setTextSize(18);
         tvWinner.setTextColor(Color.parseColor("#FFD700"));

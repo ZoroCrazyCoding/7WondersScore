@@ -15,7 +15,6 @@ import com.google.firebase.database.DatabaseReference;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 
 public class GameDetailActivity extends AppCompatActivity {
@@ -25,9 +24,6 @@ public class GameDetailActivity extends AppCompatActivity {
     String gameType;
     GameResult currentGameResult;
     DatabaseReference resultsRef;
-
-    String[] symbols7Wonders = {"⛰","🪙","⚔️","🟦","🟧","🟩","🟪"};
-    String[] symbolsDuel = {"🟦","🟩","🟨","🟪","⛰","🟢","🪙","⚔️"};
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -67,7 +63,7 @@ public class GameDetailActivity extends AppCompatActivity {
 
     private void displayGameDetails(GameResult result) {
         boolean isDuel = "7wondersduel".equals(gameType);
-        String[] symbols = isDuel ? symbolsDuel : symbols7Wonders;
+        ScoreSheet sheet = ScoreSheet.forGame(isDuel, result.expansions);
 
         // Info partita
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
@@ -76,6 +72,11 @@ public class GameDetailActivity extends AppCompatActivity {
             infoText += "Winners: " + result.getWinnerName() + "\n";
         } else {
             infoText += "Winner: " + result.getWinnerName() + "\n";
+        }
+
+        String expansions = result.expansionLabel();
+        if (!expansions.isEmpty()) {
+            infoText += getString(R.string.expansions) + ": " + expansions + "\n";
         }
 
         if(isDuel) {
@@ -133,23 +134,16 @@ public class GameDetailActivity extends AppCompatActivity {
         tableDetail.addView(headerRow);
 
         // Righe con i punteggi per categoria
-        for(int i = 0; i < symbols.length; i++) {
+        for (ScoreSheet.Category category : sheet.rows) {
             TableRow row = new TableRow(this);
             row.setPadding(0, 8, 0, 8);
             row.setGravity(Gravity.CENTER);
 
-            TextView tvSymbol = new TextView(this);
-            tvSymbol.setText(symbols[i]);
-            tvSymbol.setTextSize(24);
-            tvSymbol.setGravity(Gravity.CENTER);
-            tvSymbol.setPadding(16, 8, 16, 8);
-            row.addView(tvSymbol);
+            row.addView(ScoreSymbol.create(this, category));
 
             for(GameResult.PlayerResult player : result.getPlayers()) {
                 TextView tvScore = new TextView(this);
-                List<Integer> scores = player.getCategoryScores();
-                int score = (i < scores.size()) ? scores.get(i) : 0;
-                tvScore.setText(String.valueOf(score));
+                tvScore.setText(String.valueOf(sheet.points(player, category)));
                 tvScore.setGravity(Gravity.CENTER);
                 tvScore.setPadding(16, 8, 16, 8);
                 tvScore.setTextSize(16);

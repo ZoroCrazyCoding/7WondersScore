@@ -37,8 +37,7 @@ public class NewGameActivity extends AppCompatActivity {
     List<CheckBox> duelCheckboxes = new ArrayList<>();
     DatabaseReference resultsRef;
 
-    String[] symbols7Wonders = {"⛰","🪙","⚔️","🟦","🟧","🟩","🟪"};
-    String[] symbolsDuel = {"🟦","🟩","🟨","🟪","⛰","🟢","🪙","⚔️"};
+    private ScoreSheet sheet;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -278,8 +277,8 @@ public class NewGameActivity extends AppCompatActivity {
         tableMain.removeAllViews();
         duelCheckboxes.clear();
 
-        String[] symbols = isDuel ? symbolsDuel : symbols7Wonders;
-        int rows = symbols.length;
+        sheet = ScoreSheet.forGame(isDuel, selectedExpansions);
+        int rows = sheet.rows.size();
         scoreCells = new EditText[rows][numPlayers];
         playerHeaders = new EditText[numPlayers];
 
@@ -343,18 +342,14 @@ public class NewGameActivity extends AppCompatActivity {
             row.setPadding(0, 8, 0, 8);
             row.setGravity(Gravity.CENTER);
 
-            TextView tvSymbol = new TextView(this);
-            tvSymbol.setText(symbols[i]);
-            tvSymbol.setTextSize(24);
-            tvSymbol.setGravity(Gravity.CENTER);
-            tvSymbol.setPadding(16, 8, 16, 8);
-            row.addView(tvSymbol);
+            ScoreSheet.Category category = sheet.rows.get(i);
+            row.addView(ScoreSymbol.create(this, category));
 
             for(int j=0;j<numPlayers;j++){
                 EditText etScore = new EditText(this);
                 etScore.setHint("0");
 
-                boolean isBattleRowIn7Wonders = (!isDuel && i == 2);
+                boolean isBattleRowIn7Wonders = !isDuel && category == ScoreSheet.Category.MILITARY;
                 if(isBattleRowIn7Wonders) {
                     etScore.setInputType(android.text.InputType.TYPE_CLASS_NUMBER |
                             android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
@@ -375,7 +370,6 @@ public class NewGameActivity extends AppCompatActivity {
                 params.gravity = Gravity.CENTER;
                 etScore.setLayoutParams(params);
 
-                final int r=i, c=j;
                 etScore.addTextChangedListener(new android.text.TextWatcher(){
                     public void afterTextChanged(android.text.Editable s){ updateTotals(); }
                     public void beforeTextChanged(CharSequence s,int start,int count,int after){}
@@ -385,14 +379,7 @@ public class NewGameActivity extends AppCompatActivity {
                 scoreCells[i][j] = etScore;
             }
 
-            if(!isDuel){
-                TextView tvSymbolEnd = new TextView(this);
-                tvSymbolEnd.setText(symbols[i]);
-                tvSymbolEnd.setTextSize(24);
-                tvSymbolEnd.setGravity(Gravity.CENTER);
-                tvSymbolEnd.setPadding(16, 8, 16, 8);
-                row.addView(tvSymbolEnd);
-            }
+            if (!isDuel) row.addView(ScoreSymbol.create(this, category));
 
             tableMain.addView(row);
         }
@@ -605,9 +592,8 @@ public class NewGameActivity extends AppCompatActivity {
                 // PAREGGIO: applica spareggio
                 Log.d("FirebaseResults", "Tie detected among " + tiedColumns.size() + " players");
 
-                // Duel → spareggio con carte blu (simbolsDuel[0] = "🟦", indice 0)
-                // 7 Wonders → spareggio con monete (symbols7Wonders[1] = "🪙", indice 1)
-                int tieBreakRow = isDuel ? 0 : 1;
+                int tieBreakRow = sheet.rows.indexOf(isDuel
+                        ? ScoreSheet.Category.BLUE : ScoreSheet.Category.COINS);
 
                 int maxTieBreak = Integer.MIN_VALUE;
                 for (int col : tiedColumns) {
@@ -749,24 +735,15 @@ public class NewGameActivity extends AppCompatActivity {
         }
 
         GameResult gameResult = new GameResult(gameId, timestamp, gameType, winnerName, victoryType, numPlayers);
+        gameResult.expansions = new ArrayList<>(selectedExpansions);
 
         for (int j = 0; j < numPlayers; j++) {
-            String name = names[j];
-
-            TextView tvTotal = findViewById(1000 + j);
-            int totalScore = Integer.parseInt(tvTotal.getText().toString());
-
-            List<Integer> categoryScores = new ArrayList<>();
+            int[] scores = new int[scoreCells.length];
             for (int i = 0; i < scoreCells.length; i++) {
                 String scoreText = scoreCells[i][j].getText().toString();
-                int score = scoreText.isEmpty() ? 0 : Integer.parseInt(scoreText);
-                categoryScores.add(score);
+                scores[i] = scoreText.isEmpty() ? 0 : Integer.parseInt(scoreText);
             }
-
-            GameResult.PlayerResult playerResult = new GameResult.PlayerResult(name, totalScore, categoryScores);
-            gameResult.getPlayers().add(playerResult);
-
-            Log.d("FirebaseResults", "Added player: " + name + " with total: " + totalScore);
+            gameResult.getPlayers().add(sheet.playerResult(names[j], scores));
         }
 
         if (gameId != null) {
