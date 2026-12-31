@@ -1,46 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="vertical"
-    android:gravity="center"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="32dp"
-    android:background="#121212">
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="64dp"
-        android:gravity="center"
-        android:text="7 WONDERS\nSCORE"
-        android:textColor="#FFD700"
-        android:textSize="32sp"
-        android:textStyle="bold" />
-
-    <ImageButton
-        android:id="@+id/btn7Wonders"
-        android:layout_width="350dp"
-        android:layout_height="250dp"
-        android:src="@drawable/ic_seven_wonders"
-        android:contentDescription="7 Wonders"
-        android:background="@android:color/transparent"
-        android:scaleType="fitCenter"
-        android:clickable="true"
-        android:focusable="true"/>
-
-    <Space
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="32dp"/>
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical|end"
+        android:paddingStart="16dp"
+        android:paddingEnd="12dp">
 
-    <ImageButton
-        android:id="@+id/btn7WondersDuel"
-        android:layout_width="350dp"
-        android:layout_height="250dp"
-        android:src="@drawable/ic_seven_wonders_duel"
-        android:contentDescription="7 Wonders Duel"
-        android:background="@android:color/transparent"
-        android:scaleType="fitCenter"
-        android:clickable="true"
-        android:focusable="true"/>
+        <include layout="@layout/connection_status" />
 
+        <ImageButton
+            android:id="@+id/btnSettings"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/settings"
+            android:src="@drawable/ic_settings" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp"
+                android:gravity="center"
+                android:text="7 WONDERS\nSCORE"
+                android:textColor="#FFD700"
+                android:textSize="32sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/btn7Wonders"
+                android:layout_width="350dp"
+                android:layout_height="210dp"
+                android:src="@drawable/ic_seven_wonders"
+                android:contentDescription="7 Wonders"
+                android:background="@android:color/transparent"
+                android:scaleType="fitCenter"
+                android:clickable="true"
+                android:focusable="true"/>
+
+            <Space
+                android:layout_width="match_parent"
+                android:layout_height="32dp"/>
+
+            <ImageButton
+                android:id="@+id/btn7WondersDuel"
+                android:layout_width="350dp"
+                android:layout_height="210dp"
+                android:src="@drawable/ic_seven_wonders_duel"
+                android:contentDescription="7 Wonders Duel"
+                android:background="@android:color/transparent"
+                android:scaleType="fitCenter"
+                android:clickable="true"
+                android:focusable="true"/>
+        </LinearLayout>
+    </ScrollView>
 </LinearLayout>

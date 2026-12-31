@@ -1,0 +1,103 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dbForm"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:visibility="gone">
+
+    <Button
+        android:id="@+id/btnImport"
+        style="@style/Widget.AppCompat.Button.Borderless"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/import_config"
+        android:textAllCaps="false"
+        android:textColor="@color/gold" />
+
+    <TextView
+        style="@style/DatabaseLabel"
+        android:labelFor="@+id/dbUrl"
+        android:text="@string/db_url" />
+
+    <EditText
+        android:id="@id/dbUrl"
+        style="@style/DatabaseField"
+        android:importantForAutofill="no"
+        android:inputType="textUri" />
+
+    <TextView
+        style="@style/DatabaseLabel"
+        android:labelFor="@+id/projectId"
+        android:text="@string/project_id" />
+
+    <EditText
+        android:id="@id/projectId"
+        style="@style/DatabaseField"
+        android:importantForAutofill="no"
+        android:inputType="text|textNoSuggestions" />
+
+    <TextView
+        style="@style/DatabaseLabel"
+        android:labelFor="@+id/appId"
+        android:text="@string/android_app_id" />
+
+    <EditText
+        android:id="@id/appId"
+        style="@style/DatabaseField"
+        android:importantForAutofill="no"
+        android:inputType="text|textNoSuggestions" />
+
+    <TextView
+        style="@style/DatabaseLabel"
+        android:labelFor="@+id/apiKey"
+        android:text="@string/api_key" />
+
+    <EditText
+        android:id="@id/apiKey"
+        style="@style/DatabaseField"
+        android:importantForAutofill="no"
+        android:inputType="text|textNoSuggestions" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/db_credentials_hint"
+        android:textColor="@color/light_text_secondary" />
+
+    <TextView
+        style="@style/DatabaseLabel"
+        android:labelFor="@+id/dbEmail"
+        android:text="@string/db_email" />
+
+    <EditText
+        android:id="@id/dbEmail"
+        style="@style/DatabaseField"
+        android:importantForAutofill="no"
+        android:inputType="textEmailAddress" />
+
+    <TextView
+        style="@style/DatabaseLabel"
+        android:labelFor="@+id/dbPassword"
+        android:text="@string/db_password" />
+
+    <EditText
+        android:id="@id/dbPassword"
+        style="@style/DatabaseField"
+        android:importantForAutofill="no"
+        android:saveEnabled="false"
+        android:inputType="textPassword" />
+
+    <TextView
+        android:id="@+id/dbMessage"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="@color/light_text"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/btnConnect"
+        style="@style/SettingsButton"
+        android:text="@string/test_and_save" />
+</LinearLayout>

@@ -24,7 +24,6 @@
             app:title="New Game"
             app:titleTextColor="#FFD700" />
 
-        <!-- Player setup (7 Wonders only) -->
         <LinearLayout
             android:id="@+id/playerSetup"
             android:layout_width="match_parent"
@@ -32,6 +31,33 @@
             android:orientation="vertical">
 
             <LinearLayout
+                android:id="@+id/expansionSetup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SettingsHeading"
+                    android:text="@string/expansions" />
+
+                <TextView
+                    android:id="@+id/noExpansions"
+                    style="@style/DatabaseLabel"
+                    android:text="@string/no_expansions"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/playersHeading"
+                style="@style/SettingsHeading"
+                android:layout_marginTop="20dp"
+                android:text="@string/players"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/playerCountRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"

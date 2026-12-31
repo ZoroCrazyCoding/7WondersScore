@@ -12,11 +12,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
 import com.google.firebase.database.DatabaseReference;
-import com.google.firebase.database.FirebaseDatabase;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 
 public class GameDetailActivity extends AppCompatActivity {
@@ -26,9 +24,6 @@ public class GameDetailActivity extends AppCompatActivity {
     String gameType;
     GameResult currentGameResult;
     DatabaseReference resultsRef;
-
-    String[] symbols7Wonders = {"⛰","🪙","⚔️","🟦","🟧","🟩","🟪"};
-    String[] symbolsDuel = {"🟦","🟩","🟨","🟪","⛰","🟢","🪙","⚔️"};
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -58,14 +53,9 @@ public class GameDetailActivity extends AppCompatActivity {
         currentGameResult = (GameResult) getIntent().getSerializableExtra("gameResult");
         gameType = getIntent().getStringExtra("gameType");
 
-        // Riferimento Firebase
-        FirebaseDatabase europeanDatabase = FirebaseDatabase.getInstance(
-                "https://sevenwondersscore-default-rtdb.europe-west1.firebasedatabase.app"
-        );
-        resultsRef = europeanDatabase
-                .getReference("game_results")
-                .child(gameType);
+        resultsRef = GameDatabase.results(this, gameType);
 
+        btnDeleteGame.setEnabled(resultsRef != null);
         if(currentGameResult != null) {
             displayGameDetails(currentGameResult);
         }
@@ -73,7 +63,7 @@ public class GameDetailActivity extends AppCompatActivity {
 
     private void displayGameDetails(GameResult result) {
         boolean isDuel = "7wondersduel".equals(gameType);
-        String[] symbols = isDuel ? symbolsDuel : symbols7Wonders;
+        ScoreSheet sheet = ScoreSheet.forGame(isDuel, result.expansions);
 
         // Info partita
         SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
@@ -82,6 +72,11 @@ public class GameDetailActivity extends AppCompatActivity {
             infoText += "Winners: " + result.getWinnerName() + "\n";
         } else {
             infoText += "Winner: " + result.getWinnerName() + "\n";
+        }
+
+        String expansions = result.expansionLabel();
+        if (!expansions.isEmpty()) {
+            infoText += getString(R.string.expansions) + ": " + expansions + "\n";
         }
 
         if(isDuel) {
@@ -139,23 +134,16 @@ public class GameDetailActivity extends AppCompatActivity {
         tableDetail.addView(headerRow);
 
         // Righe con i punteggi per categoria
-        for(int i = 0; i < symbols.length; i++) {
+        for (ScoreSheet.Category category : sheet.rows) {
             TableRow row = new TableRow(this);
             row.setPadding(0, 8, 0, 8);
             row.setGravity(Gravity.CENTER);
 
-            TextView tvSymbol = new TextView(this);
-            tvSymbol.setText(symbols[i]);
-            tvSymbol.setTextSize(24);
-            tvSymbol.setGravity(Gravity.CENTER);
-            tvSymbol.setPadding(16, 8, 16, 8);
-            row.addView(tvSymbol);
+            row.addView(ScoreSymbol.create(this, sheet, category));
 
             for(GameResult.PlayerResult player : result.getPlayers()) {
                 TextView tvScore = new TextView(this);
-                List<Integer> scores = player.getCategoryScores();
-                int score = (i < scores.size()) ? scores.get(i) : 0;
-                tvScore.setText(String.valueOf(score));
+                tvScore.setText(String.valueOf(sheet.points(player, category)));
                 tvScore.setGravity(Gravity.CENTER);
                 tvScore.setPadding(16, 8, 16, 8);
                 tvScore.setTextSize(16);
@@ -284,7 +272,7 @@ public class GameDetailActivity extends AppCompatActivity {
                 positiveButton.setTextColor(Color.parseColor("#FFD700"));
                 positiveButton.setOnClickListener(v -> {
                     dialog.dismiss();
-                    showPasswordDialog();
+                    DeletionPassword.confirm(this, this::deleteGame);
                 });
             }
             if (negativeButton != null) {
@@ -295,114 +283,6 @@ public class GameDetailActivity extends AppCompatActivity {
         dialog.show();
     }
 
-
-    private void showPasswordDialog() {
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(50, 20, 50, 20);
-
-        final EditText input = new EditText(this);
-        input.setHint("Enter password");
-        input.setHintTextColor(Color.parseColor("#888888"));
-        input.setTextColor(Color.parseColor("#FFFFFF"));
-        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-
-        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        inputParams.setMargins(20, 10, 20, 10);
-        input.setLayoutParams(inputParams);
-
-        CheckBox checkBox = new CheckBox(this);
-        checkBox.setText("Show password");
-        checkBox.setTextColor(Color.parseColor("#B0B0B0"));
-        checkBox.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#FFD700")));
-
-        LinearLayout.LayoutParams checkBoxParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        checkBoxParams.setMargins(20, 5, 20, 10);
-        checkBoxParams.gravity = Gravity.CENTER;
-        checkBox.setLayoutParams(checkBoxParams);
-
-        checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-            } else {
-                input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            }
-            input.setSelection(input.getText().length());
-        });
-
-        layout.addView(input);
-        layout.addView(checkBox);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Enter Password")
-                .setMessage("Enter the password to confirm deletion:")
-                .setView(layout)
-                .setPositiveButton("Confirm", null) // gestito manualmente
-                .setNegativeButton("Cancel", (d, w) -> d.dismiss())
-                .setCancelable(true)
-                .create();
-
-        dialog.setOnShowListener(dialogInterface -> {
-            TextView titleView = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-            if (titleView != null) titleView.setTextColor(Color.parseColor("#FFD700"));
-
-            TextView messageView = dialog.findViewById(android.R.id.message);
-            if (messageView != null) messageView.setTextColor(Color.parseColor("#FFFFFF"));
-
-            android.widget.Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            android.widget.Button negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-
-            if (positiveButton != null) {
-                positiveButton.setTextColor(Color.parseColor("#FFD700"));
-                positiveButton.setOnClickListener(v -> {
-                    String enteredPassword = input.getText().toString();
-                    if (enteredPassword.equals("Zoro5212!")) {
-                        dialog.dismiss();
-                        deleteGame();
-                    } else {
-                        dialog.dismiss();
-                        showWrongPasswordDialog();
-                    }
-                });
-            }
-            if (negativeButton != null) {
-                negativeButton.setTextColor(Color.parseColor("#B0B0B0"));
-            }
-        });
-
-        dialog.show();
-    }
-
-    private void showWrongPasswordDialog() {
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Wrong Password")
-                .setMessage("The password you entered is incorrect.")
-                .setPositiveButton("OK", (d, w) -> {
-                    d.dismiss();
-                    showPasswordDialog(); // Riprova
-                })
-                .setCancelable(false)
-                .create();
-
-        dialog.setOnShowListener(dialogInterface -> {
-            TextView titleView = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-            if (titleView != null) titleView.setTextColor(Color.parseColor("#FFD700"));
-
-            TextView messageView = dialog.findViewById(android.R.id.message);
-            if (messageView != null) messageView.setTextColor(Color.parseColor("#FFFFFF"));
-
-            android.widget.Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            if (positiveButton != null) positiveButton.setTextColor(Color.parseColor("#FFD700"));
-        });
-
-        dialog.show();
-    }
 
     private void deleteGame() {
         if(currentGameResult == null || currentGameResult.getGameId() == null) {

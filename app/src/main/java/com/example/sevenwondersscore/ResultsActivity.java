@@ -27,9 +27,16 @@ public class ResultsActivity extends AppCompatActivity {
 
     LinearLayout layoutResults;
     DatabaseReference resultsRef;
+    private ValueEventListener resultsListener;
     String gameType;
     ProgressBar progressBar;
     TextView tvNoData;
+
+    @Override
+    protected void onDestroy() {
+        if (resultsListener != null) resultsRef.removeEventListener(resultsListener);
+        super.onDestroy();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,14 +66,12 @@ public class ResultsActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.progressBar);
         tvNoData = findViewById(R.id.tvNoData);
 
-        // Riferimento Firebase
-        FirebaseDatabase europeanDatabase = FirebaseDatabase.getInstance(
-                "https://sevenwondersscore-default-rtdb.europe-west1.firebasedatabase.app"
-        );
-
-        resultsRef = europeanDatabase
-                .getReference("game_results")
-                .child(gameType);
+        resultsRef = GameDatabase.results(this, gameType);
+        if (resultsRef == null) {
+            tvNoData.setText(R.string.db_setup_required);
+            tvNoData.setVisibility(View.VISIBLE);
+            return;
+        }
 
         Log.d("ResultsActivity", "Loading results for: " + gameType);
 
@@ -75,6 +80,7 @@ public class ResultsActivity extends AppCompatActivity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        if (resultsRef == null) return false;
         // Aggiungi il pulsante Reset nella toolbar
         MenuItem resetItem = menu.add(Menu.NONE, 1, Menu.NONE, "Reset");
         resetItem.setIcon(android.R.drawable.ic_menu_delete);
@@ -131,156 +137,11 @@ public class ResultsActivity extends AppCompatActivity {
                 positiveButton.setTextColor(Color.parseColor("#FFD700"));
                 positiveButton.setOnClickListener(v -> {
                     dialog.dismiss();
-                    showSecondConfirmationDialog();
+                    DeletionPassword.confirm(this, this::deleteAllGameResults);
                 });
             }
             if (negativeButton != null) {
                 negativeButton.setTextColor(Color.parseColor("#B0B0B0"));
-            }
-        });
-
-        dialog.show();
-    }
-
-    private void showSecondConfirmationDialog() {
-        // Crea un layout verticale per contenere EditText e CheckBox
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(50, 20, 50, 20);
-
-        // Crea un EditText per inserire la password
-        final EditText input = new EditText(this);
-        input.setHint("Enter password");
-        input.setHintTextColor(Color.parseColor("#888888"));
-        input.setTextColor(Color.parseColor("#FFFFFF"));
-        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-
-        // Imposta una larghezza massima per l'EditText
-        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        inputParams.setMargins(20, 10, 20, 10);
-        input.setLayoutParams(inputParams);
-
-        // Crea una CheckBox per mostrare/nascondere la password
-        CheckBox checkBox = new CheckBox(this);
-        checkBox.setText("Show password");
-        checkBox.setTextColor(Color.parseColor("#B0B0B0"));
-        checkBox.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#FFD700")));
-
-        LinearLayout.LayoutParams checkBoxParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        checkBoxParams.setMargins(20, 5, 20, 10);
-        checkBoxParams.gravity = Gravity.CENTER;
-        checkBox.setLayoutParams(checkBoxParams);
-
-        // Listener per mostrare/nascondere la password
-        checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                // Mostra la password
-                input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-            } else {
-                // Nascondi la password
-                input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            }
-            // Sposta il cursore alla fine del testo
-            input.setSelection(input.getText().length());
-        });
-
-        // Aggiungi EditText e CheckBox al layout
-        layout.addView(input);
-        layout.addView(checkBox);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Enter Password")
-                .setMessage("Enter the password to confirm deletion:")
-                .setView(layout)
-                .setPositiveButton("Confirm", null) // Lo impostiamo a null per gestirlo manualmente
-                .setNegativeButton("Cancel", (dialogInterface, which) -> {
-                    dialogInterface.dismiss();
-                })
-                .setCancelable(true)
-                .create();
-
-        // Personalizza i colori del dialog
-        dialog.setOnShowListener(dialogInterface -> {
-            // Colora il titolo
-            TextView titleView = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-            if (titleView != null) {
-                titleView.setTextColor(Color.parseColor("#FFD700"));
-            }
-
-            // Colora il messaggio
-            TextView messageView = dialog.findViewById(android.R.id.message);
-            if (messageView != null) {
-                messageView.setTextColor(Color.parseColor("#FFFFFF"));
-            }
-
-            // Colora i pulsanti
-            android.widget.Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            android.widget.Button negativeButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-
-            if (positiveButton != null) {
-                positiveButton.setTextColor(Color.parseColor("#FFD700"));
-            }
-            if (negativeButton != null) {
-                negativeButton.setTextColor(Color.parseColor("#B0B0B0"));
-            }
-
-            // Gestisci il click del pulsante Confirm manualmente
-            if (positiveButton != null) {
-                positiveButton.setOnClickListener(v -> {
-                    String enteredPassword = input.getText().toString();
-
-                    if(enteredPassword.equals("Zoro5212!")) {
-                        // Password corretta - elimina i dati
-                        dialog.dismiss();
-                        deleteAllGameResults();
-                    } else {
-                        // Password errata - mostra messaggio
-                        dialog.dismiss();
-                        showWrongPasswordDialog();
-                    }
-                });
-            }
-        });
-
-        dialog.show();
-    }
-
-    private void showWrongPasswordDialog() {
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Wrong Password")
-                .setMessage("The password you entered is incorrect.")
-                .setPositiveButton("OK", (dialogInterface, which) -> {
-                    dialogInterface.dismiss();
-                    // Torna all'inserimento della password
-                    showSecondConfirmationDialog();
-                })
-                .setCancelable(false)
-                .create();
-
-        // Personalizza i colori del dialog
-        dialog.setOnShowListener(dialogInterface -> {
-            // Colora il titolo in rosso
-            TextView titleView = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
-            if (titleView != null) {
-                titleView.setTextColor(Color.parseColor("#FFD700"));
-            }
-
-            // Colora il messaggio
-            TextView messageView = dialog.findViewById(android.R.id.message);
-            if (messageView != null) {
-                messageView.setTextColor(Color.parseColor("#FFFFFF"));
-            }
-
-            // Colora il pulsante OK
-            android.widget.Button positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            if (positiveButton != null) {
-                positiveButton.setTextColor(Color.parseColor("#FFD700"));
             }
         });
 
@@ -347,7 +208,7 @@ public class ResultsActivity extends AppCompatActivity {
         progressBar.setVisibility(View.VISIBLE);
         tvNoData.setVisibility(View.GONE);
 
-        resultsRef.addValueEventListener(new ValueEventListener() {
+        resultsListener = resultsRef.addValueEventListener(new ValueEventListener() {
             @Override
             public void onDataChange(DataSnapshot snapshot) {
                 progressBar.setVisibility(View.GONE);
@@ -422,6 +283,8 @@ public class ResultsActivity extends AppCompatActivity {
         } else {
             winnerText = "🏆 Winner: " + result.getWinnerName();
         }
+        String expansions = result.expansionLabel();
+        if (!expansions.isEmpty()) winnerText += "  ·  " + expansions;
         tvWinner.setText(winnerText);
         tvWinner.setTextSize(18);
         tvWinner.setTextColor(Color.parseColor("#FFD700"));
