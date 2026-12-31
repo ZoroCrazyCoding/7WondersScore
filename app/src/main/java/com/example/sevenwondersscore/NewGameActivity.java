@@ -14,7 +14,7 @@ import androidx.appcompat.widget.Toolbar;
 import android.graphics.Color;
 import android.util.Log;
 
-import com.google.firebase.database.*;
+import androidx.lifecycle.Observer;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,7 +29,7 @@ public class NewGameActivity extends AppCompatActivity {
     private AutoCompleteTextView[] nameFields;
     private ListPopupWindow savedNamesPopup;
     private EditText[] playerHeaders;
-    private ValueEventListener namesListener;
+    private GameHistory namesListener;
     EditText[][] scoreCells;
     Button btnFinished;
     int numPlayers;
@@ -37,7 +37,7 @@ public class NewGameActivity extends AppCompatActivity {
     String gameType;
 
     List<CheckBox> duelCheckboxes = new ArrayList<>();
-    DatabaseReference resultsRef;
+    private GameStore store;
 
     private ScoreSheet sheet;
 
@@ -45,6 +45,7 @@ public class NewGameActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.new_game_activity);
+        SyncPrompt.bind(this);
 
         // Toolbar
         Toolbar toolbar = findViewById(R.id.toolbar);
@@ -61,13 +62,14 @@ public class NewGameActivity extends AppCompatActivity {
         tableMain = findViewById(R.id.tableMain);
 
         gameType = getIntent().getStringExtra("gameType");
+        if (gameType == null) gameType = GameArchive.CLASSIC;
         isDuel = "7wondersduel".equals(gameType);
 
         Log.d("FirebaseResults", "=== NewGameActivity onCreate ===");
         Log.d("FirebaseResults", "Game Type received: " + gameType);
         Log.d("FirebaseResults", "Is Duel: " + isDuel);
 
-        resultsRef = GameDatabase.results(this, gameType);
+        store = GameStore.get(this);
         setupExpansions(savedInstanceState);
         setupPlayerFields(savedInstanceState);
 
@@ -95,36 +97,23 @@ public class NewGameActivity extends AppCompatActivity {
     }
 
     private void listenForPlayerNames() {
-        if (resultsRef == null) return;
-        namesListener = resultsRef.addValueEventListener(new ValueEventListener() {
-            @Override
-            public void onDataChange(DataSnapshot games) {
-                if (namesListener != this) return;
-                List<String> saved = new ArrayList<>();
-                for (DataSnapshot game : games.getChildren()) {
-                    for (DataSnapshot player : game.child("players").getChildren()) {
-                        Object name = player.child("name").getValue();
-                        if (name instanceof String) saved.add((String) name);
-                    }
+        namesListener = store.history(gameType);
+        namesListener.observe(this, page -> {
+            List<String> saved = new ArrayList<>();
+            for (GameResult game : page.games) {
+                if (game.players == null) continue;
+                for (GameResult.PlayerResult player : game.players) {
+                    if (player != null && player.name != null) saved.add(player.name);
                 }
-                refreshSuggestions(PlayerNames.suggestions(saved));
             }
-
-            @Override
-            public void onCancelled(DatabaseError error) {
-                if (namesListener != this) return;
-                refreshSuggestions(Collections.emptyList());
-                Log.e("FirebaseResults", "Error loading player names", error.toException());
-                Toast.makeText(NewGameActivity.this, R.string.player_names_load_error,
-                        Toast.LENGTH_SHORT).show();
-            }
+            refreshSuggestions(PlayerNames.suggestions(saved));
         });
     }
 
     private void stopListeningForPlayerNames() {
         savedNamesPopup.dismiss();
         if (namesListener == null) return;
-        resultsRef.removeEventListener(namesListener);
+        namesListener.removeObservers(this);
         namesListener = null;
         refreshSuggestions(Collections.emptyList());
     }
@@ -677,11 +666,8 @@ public class NewGameActivity extends AppCompatActivity {
 
         // Checkbox "Save results"
         CheckBox cbSaveResults = new CheckBox(this);
-        cbSaveResults.setText("Save results");
-        cbSaveResults.setTextColor(Color.parseColor("#FFFFFF"));
-        cbSaveResults.setChecked(resultsRef != null);
-        cbSaveResults.setEnabled(resultsRef != null);
-        if (resultsRef == null) cbSaveResults.setText(R.string.db_save_disabled);
+        cbSaveResults.setTextColor(Color.WHITE);
+        cbSaveResults.setChecked(true);
 
         LinearLayout dialogLayout = new LinearLayout(this);
         dialogLayout.setOrientation(LinearLayout.VERTICAL);
@@ -692,18 +678,33 @@ public class NewGameActivity extends AppCompatActivity {
                 .setTitle("Game finished")
                 .setMessage(message)
                 .setView(dialogLayout)
-                .setPositiveButton("Done", (d, w) -> {
-                    saveGame(names, finalWinners, finalVictoryType, cbSaveResults.isChecked());
-                    finish();
-                })
-                .setNeutralButton("Rematch", (d, w) -> {
-                    saveGame(names, finalWinners, finalVictoryType, cbSaveResults.isChecked());
-                    createTable(names);
-                })
+                .setPositiveButton("Done", null)
+                .setNeutralButton("Rematch", null)
                 .setNegativeButton("Cancel", (d, w) -> d.dismiss())
                 .setCancelable(false)
                 .create();
 
+        Observer<String> destination = new Observer<String>() {
+            private boolean save = true;
+
+            @Override
+            public void onChanged(String source) {
+                if (cbSaveResults.isEnabled()) save = cbSaveResults.isChecked();
+                cbSaveResults.setEnabled(source != null);
+                cbSaveResults.setChecked(source != null && save);
+                int messageId = source == null ? store.unavailableMessage() : 0;
+                boolean checking = messageId == R.string.db_checking;
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!checking);
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setEnabled(!checking);
+                if (source == null) {
+                    cbSaveResults.setText(checking || messageId == R.string.local_read_error
+                            ? messageId : R.string.db_save_disabled);
+                } else {
+                    cbSaveResults.setText(GameStore.LOCAL.equals(source) ? R.string.save_local : R.string.save_online);
+                }
+            }
+        };
+        dialog.setOnDismissListener(d -> store.source.removeObserver(destination));
         dialog.setOnShowListener(dialogInterface -> {
             TextView titleView = dialog.findViewById(androidx.appcompat.R.id.alertTitle);
             if (titleView != null) titleView.setTextColor(Color.parseColor("#FFD700"));
@@ -718,6 +719,39 @@ public class NewGameActivity extends AppCompatActivity {
             if (positiveButton != null) positiveButton.setTextColor(Color.parseColor("#FFD700"));
             if (neutralButton != null) neutralButton.setTextColor(Color.parseColor("#FFD700"));
             if (negativeButton != null) negativeButton.setTextColor(Color.parseColor("#B0B0B0"));
+
+            store.source.observe(this, destination);
+            View.OnClickListener complete = button -> {
+                Runnable next = () -> {
+                    dialog.dismiss();
+                    if (button == positiveButton) finish();
+                    else createTable(names);
+                };
+                if (!cbSaveResults.isEnabled() || !cbSaveResults.isChecked()) {
+                    next.run();
+                    return;
+                }
+                boolean local = GameStore.LOCAL.equals(store.source.getValue());
+                store.source.removeObserver(destination);
+                cbSaveResults.setEnabled(false);
+                positiveButton.setEnabled(false);
+                neutralButton.setEnabled(false);
+                negativeButton.setEnabled(false);
+                store.save(buildResult(names, finalWinners, finalVictoryType)).addOnCompleteListener(task -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    if (task.isSuccessful()) {
+                        Toast.makeText(this, R.string.game_saved, Toast.LENGTH_SHORT).show();
+                        next.run();
+                    } else {
+                        Toast.makeText(this, local ? R.string.local_write_error : R.string.db_write_failed,
+                                Toast.LENGTH_LONG).show();
+                        store.source.observe(this, destination);
+                        negativeButton.setEnabled(true);
+                    }
+                });
+            };
+            positiveButton.setOnClickListener(complete);
+            neutralButton.setOnClickListener(complete);
         });
 
         dialog.show();
@@ -745,11 +779,7 @@ public class NewGameActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private void saveGame(String[] names, List<String> winners, String victoryType, boolean saveResults) {
-        if (!saveResults || resultsRef == null) return;
-        Log.d("FirebaseResults", "=== START SAVING GAME RESULT ===");
-
-        String gameId = resultsRef.push().getKey();
+    private GameResult buildResult(String[] names, List<String> winners, String victoryType) {
         long timestamp = System.currentTimeMillis();
 
         String winnerName;
@@ -764,7 +794,7 @@ public class NewGameActivity extends AppCompatActivity {
             winnerName = sb.toString();
         }
 
-        GameResult gameResult = new GameResult(gameId, timestamp, gameType, winnerName, victoryType, numPlayers);
+        GameResult gameResult = new GameResult(null, timestamp, gameType, winnerName, victoryType, numPlayers);
         gameResult.expansions = new ArrayList<>(selectedExpansions);
 
         for (int j = 0; j < numPlayers; j++) {
@@ -776,20 +806,6 @@ public class NewGameActivity extends AppCompatActivity {
             gameResult.getPlayers().add(sheet.playerResult(names[j], scores));
         }
 
-        if (gameId != null) {
-            resultsRef.child(gameId).setValue(gameResult).addOnCompleteListener(task -> {
-                if (task.isSuccessful()) {
-                    Log.d("FirebaseResults", "✅ Game result SAVED successfully!");
-                    runOnUiThread(() ->
-                            Toast.makeText(NewGameActivity.this, "Game result saved!", Toast.LENGTH_SHORT).show()
-                    );
-                } else {
-                    Log.e("FirebaseResults", "❌ ERROR saving game result", task.getException());
-                    Toast.makeText(getApplicationContext(), R.string.db_write_failed, Toast.LENGTH_LONG).show();
-                }
-            });
-        }
-
-        Log.d("FirebaseResults", "=== GAME RESULT SAVE INITIATED ===");
+        return gameResult;
     }
 }

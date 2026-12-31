@@ -38,6 +38,10 @@ final class GameDatabase {
         return open(context, UUID.randomUUID().toString(), config);
     }
 
+    static boolean configured(Context context) {
+        return context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).contains("client");
+    }
+
     static GameDatabase current(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE);
         String name = prefs.getString("client", null);
@@ -49,12 +53,6 @@ final class GameDatabase {
                 prefs.getString("project", ""), prefs.getString("app", ""), prefs.getString("key", ""));
         if (!config.validUrl() || !config.validProject()) return null;
         return open(context, name, config);
-    }
-
-    static DatabaseReference results(Context context, String gameType) {
-        GameDatabase current = current(context);
-        return current == null ? null : current.database.getReference("game_results")
-                .child(gameType == null ? "7wonders" : gameType);
     }
 
     FirebaseOptions options() {

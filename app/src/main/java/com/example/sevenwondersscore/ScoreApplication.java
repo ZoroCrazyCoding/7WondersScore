@@ -6,10 +6,12 @@ import androidx.lifecycle.ProcessLifecycleOwner;
 
 public final class ScoreApplication extends Application {
     private ConnectionStatus connectionStatus;
+    GameStore games;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        games = new GameStore(this);
         connectionStatus = new ConnectionStatus(this);
         ProcessLifecycleOwner.get().getLifecycle().addObserver(connectionStatus);
     }

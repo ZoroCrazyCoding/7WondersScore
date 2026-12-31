@@ -9,8 +9,6 @@ import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
-import com.google.firebase.database.*;
-
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -21,8 +19,6 @@ import java.util.TreeMap;
 public class StatisticsActivity extends AppCompatActivity {
 
     TableLayout table;
-    DatabaseReference resultsRef;
-    private ValueEventListener resultsListener;
     String gameType;
     ProgressBar progressBar;
     TextView tvNoData;
@@ -33,15 +29,10 @@ public class StatisticsActivity extends AppCompatActivity {
     private boolean currentSortAscending = true; // Default: ordine crescente
 
     @Override
-    protected void onDestroy() {
-        if (resultsListener != null) resultsRef.removeEventListener(resultsListener);
-        super.onDestroy();
-    }
-
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_statistics);
+        SyncPrompt.bind(this);
 
         // Toolbar
         Toolbar toolbar = findViewById(R.id.toolbar);
@@ -66,139 +57,74 @@ public class StatisticsActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.progressBar);
         tvNoData = findViewById(R.id.tvNoData);
 
-        // Verifica che le view esistano
-        if(progressBar == null) {
-            Log.e("StatisticsActivity", "ProgressBar not found in layout!");
-        }
-        if(tvNoData == null) {
-            Log.e("StatisticsActivity", "tvNoData not found in layout!");
-        }
-
-        resultsRef = GameDatabase.results(this, gameType);
-        if (resultsRef == null) {
-            tvNoData.setText(R.string.db_setup_required);
-            tvNoData.setVisibility(View.VISIBLE);
-            return;
-        }
-
-        Log.d("StatisticsActivity", "Results Reference: " + resultsRef.toString());
-        Log.d("StatisticsActivity", "Loading statistics from game results...");
-
-        loadStatistics();
+        CharSequence empty = tvNoData.getText();
+        GameStore.get(this).history(gameType).observe(this, page -> {
+            table.removeAllViews();
+            boolean loading = page.message == R.string.db_checking;
+            progressBar.setVisibility(loading ? View.VISIBLE : View.GONE);
+            tvNoData.setText(page.message == 0 ? empty : getText(page.message));
+            tvNoData.setVisibility(!loading && page.games.isEmpty() ? View.VISIBLE : View.GONE);
+            if (!page.games.isEmpty()) loadStatistics(page.games);
+        });
     }
 
-    private void loadStatistics() {
-        Log.d("StatisticsActivity", "loadStatistics() - Adding value event listener");
+    private void loadStatistics(List<GameResult> games) {
+        // Mappa per raccogliere le statistiche di ogni giocatore
+        Map<String, PlayerStats> statsMap = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
-        if(progressBar != null) {
-            progressBar.setVisibility(View.VISIBLE);
-        }
-        if(tvNoData != null) {
-            tvNoData.setVisibility(View.GONE);
-        }
+        // Scorri tutti i game results e calcola le statistiche
+        for (GameResult result : games) {
 
-        resultsListener = resultsRef.addValueEventListener(new ValueEventListener() {
-            @Override
-            public void onDataChange(DataSnapshot snapshot) {
-                Log.d("StatisticsActivity", "=== onDataChange triggered ===");
-                Log.d("StatisticsActivity", "Snapshot exists: " + snapshot.exists());
-                Log.d("StatisticsActivity", "Snapshot has children: " + snapshot.hasChildren());
+            // Processa ogni giocatore in questa partita
+            List<GameResult.PlayerResult> players = result.getPlayers();
+            if(players == null) continue;
 
-                if(progressBar != null) {
-                    progressBar.setVisibility(View.GONE);
+            for(GameResult.PlayerResult player : players) {
+                String savedName = player.getName();
+                if(savedName == null) continue;
+                // Group older lowercase initials with the new spelling, keeping the
+                // original name for winner comparisons within the saved result.
+                String playerName = PlayerNames.normalize(savedName);
+                if (playerName.isEmpty()) continue;
+
+                // Crea o recupera le statistiche del giocatore
+                PlayerStats stats = statsMap.get(playerName);
+                if(stats == null) {
+                    stats = new PlayerStats();
+                    statsMap.put(playerName, stats);
                 }
 
-                table.removeAllViews();
+                // Incrementa partite giocate
+                stats.gamesPlayed++;
 
-                if (!snapshot.exists() || !snapshot.hasChildren()) {
-                    Log.w("StatisticsActivity", "No data available in Firebase");
-                    if(tvNoData != null) {
-                        tvNoData.setVisibility(View.VISIBLE);
-                    }
-                    return;
+                // Verifica se questo giocatore è vincitore (anche in caso di parità)
+                boolean isWinner = result.isWinner(savedName);
+
+                // Incrementa vittorie o sconfitte
+                if(isWinner) {
+                    stats.gamesWon++;
+                } else {
+                    stats.gamesLost++;
                 }
-
-                if(tvNoData != null) {
-                    tvNoData.setVisibility(View.GONE);
-                }
-
-                // Mappa per raccogliere le statistiche di ogni giocatore
-                Map<String, PlayerStats> statsMap = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-
-                // Scorri tutti i game results e calcola le statistiche
-                for(DataSnapshot gameSnap : snapshot.getChildren()) {
-                    GameResult result = gameSnap.getValue(GameResult.class);
-                    if(result == null) continue;
-
-                    // Processa ogni giocatore in questa partita
-                    List<GameResult.PlayerResult> players = result.getPlayers();
-                    if(players == null) continue;
-
-                    for(GameResult.PlayerResult player : players) {
-                        String savedName = player.getName();
-                        if(savedName == null) continue;
-                        // Group older lowercase initials with the new spelling, keeping the
-                        // original name for winner comparisons within the saved result.
-                        String playerName = PlayerNames.normalize(savedName);
-                        if (playerName.isEmpty()) continue;
-
-                        // Crea o recupera le statistiche del giocatore
-                        PlayerStats stats = statsMap.get(playerName);
-                        if(stats == null) {
-                            stats = new PlayerStats();
-                            statsMap.put(playerName, stats);
-                        }
-
-                        // Incrementa partite giocate
-                        stats.gamesPlayed++;
-
-                        // Verifica se questo giocatore è vincitore (anche in caso di parità)
-                        boolean isWinner = result.isWinner(savedName);
-
-                        // Incrementa vittorie o sconfitte
-                        if(isWinner) {
-                            stats.gamesWon++;
-                        } else {
-                            stats.gamesLost++;
-                        }
-                    }
-                }
-
-                Log.d("StatisticsActivity", "Total unique players: " + statsMap.size());
-
-                // Converti la mappa in lista per poter ordinare
-                List<PlayerData> players = new ArrayList<>();
-                for(Map.Entry<String, PlayerStats> entry : statsMap.entrySet()) {
-                    players.add(new PlayerData(entry.getKey(), entry.getValue()));
-                }
-
-                // Salva la lista corrente
-                currentPlayersList = players;
-
-                // Ordina con i criteri di default (per nome, crescente)
-                sortPlayersList("player", true);
-
-                // Mostra i dati
-                refreshTable();
-
-                Log.d("StatisticsActivity", "Statistics table updated successfully");
             }
+        }
 
-            @Override
-            public void onCancelled(DatabaseError error) {
-                if(progressBar != null) {
-                    progressBar.setVisibility(View.GONE);
-                }
+        Log.d("StatisticsActivity", "Total unique players: " + statsMap.size());
 
-                Log.e("StatisticsActivity", "❌ Error loading statistics", error.toException());
-                Log.e("StatisticsActivity", "Error code: " + error.getCode());
-                Log.e("StatisticsActivity", "Error message: " + error.getMessage());
+        // Converti la mappa in lista per poter ordinare
+        List<PlayerData> players = new ArrayList<>();
+        for(Map.Entry<String, PlayerStats> entry : statsMap.entrySet()) {
+            players.add(new PlayerData(entry.getKey(), entry.getValue()));
+        }
 
-                Toast.makeText(StatisticsActivity.this,
-                        "Error loading statistics: " + error.getMessage(),
-                        Toast.LENGTH_LONG).show();
-            }
-        });
+        // Salva la lista corrente
+        currentPlayersList = players;
+
+        // Ordina con i criteri di default (per nome, crescente)
+        sortPlayersList("player", true);
+
+        // Mostra i dati
+        refreshTable();
     }
 
     private void sortPlayersList(String column, boolean ascending) {

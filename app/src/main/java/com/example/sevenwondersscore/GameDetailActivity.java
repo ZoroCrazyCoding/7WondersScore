@@ -11,7 +11,6 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
-import com.google.firebase.database.DatabaseReference;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -23,12 +22,13 @@ public class GameDetailActivity extends AppCompatActivity {
     TextView tvGameInfo;
     String gameType;
     GameResult currentGameResult;
-    DatabaseReference resultsRef;
+    private String source;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_game_detail);
+        SyncPrompt.bind(this);
 
         // Toolbar
         Toolbar toolbar = findViewById(R.id.toolbar);
@@ -53,9 +53,9 @@ public class GameDetailActivity extends AppCompatActivity {
         currentGameResult = (GameResult) getIntent().getSerializableExtra("gameResult");
         gameType = getIntent().getStringExtra("gameType");
 
-        resultsRef = GameDatabase.results(this, gameType);
-
-        btnDeleteGame.setEnabled(resultsRef != null);
+        source = getIntent().getStringExtra("source");
+        GameStore.get(this).source.observe(this, current ->
+                btnDeleteGame.setEnabled(source != null && source.equals(current)));
         if(currentGameResult != null) {
             displayGameDetails(currentGameResult);
         }
@@ -293,7 +293,7 @@ public class GameDetailActivity extends AppCompatActivity {
         String gameId = currentGameResult.getGameId();
         Log.d("GameDetailActivity", "Deleting game with ID: " + gameId);
 
-        resultsRef.child(gameId).removeValue().addOnCompleteListener(task -> {
+        GameStore.get(this).delete(gameType, gameId, source).addOnCompleteListener(task -> {
             if(task.isSuccessful()) {
                 Log.d("GameDetailActivity", "Game deleted successfully");
                 Toast.makeText(this, "Game deleted successfully", Toast.LENGTH_SHORT).show();

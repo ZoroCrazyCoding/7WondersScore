@@ -67,7 +67,7 @@ final class DatabaseForm {
         TextView summary = activity.findViewById(R.id.currentDatabase);
         disconnect.setVisibility(current == null ? View.GONE : View.VISIBLE);
         if (current == null) {
-            summary.setText(R.string.db_setup_required);
+            summary.setText(R.string.firebase_optional);
             fill(new FirebaseConfig("", "", "", ""));
             email.setText("");
         } else {

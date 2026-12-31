@@ -17,6 +17,7 @@ public class GameMenuActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_game_menu);
+        SyncPrompt.bind(this);
 
         // Ricevi il tipo di gioco passato da MainActivity
         gameType = getIntent().getStringExtra("gameType");
