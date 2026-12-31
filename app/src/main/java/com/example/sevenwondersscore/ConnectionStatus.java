@@ -27,19 +27,27 @@ final class ConnectionStatus implements DefaultLifecycleObserver, ValueEventList
     private boolean started;
     private int revision;
 
-    ConnectionStatus(Application application) {
+    ConnectionStatus(ScoreApplication application) {
         this.application = application;
+        if (!GameDatabase.configured(application)) state.setValue(R.string.db_unconfigured);
+        state.observeForever(application.games::connectionChanged);
     }
 
     static ConnectionStatus bind(AppCompatActivity activity) {
         ConnectionStatus status = ((ScoreApplication) activity.getApplication()).connectionStatus();
         TextView label = activity.findViewById(R.id.connectionStatus);
-        status.state.observe(activity, message -> {
+        GameStore store = GameStore.get(activity);
+        store.source.observe(activity, source -> {
+            int message = status.state.getValue();
             if (message == R.string.db_checking) {
                 label.setVisibility(View.INVISIBLE);
                 return;
             }
-            label.setText(message);
+            if (GameStore.LOCAL.equals(source)) {
+                label.setText(activity.getString(R.string.local_active, activity.getString(message)));
+            } else {
+                label.setText(message);
+            }
             label.setCompoundDrawablesRelativeWithIntrinsicBounds(
                     message == R.string.db_connected ? R.drawable.ic_connected : R.drawable.ic_disconnected,
                     0, 0, 0);
@@ -84,7 +92,8 @@ final class ConnectionStatus implements DefaultLifecycleObserver, ValueEventList
         if (foregroundSubscription != null) foregroundSubscription.keepSynced(false);
         connection = null;
         foregroundSubscription = null;
-        state.setValue(R.string.db_checking);
+        state.setValue(GameDatabase.configured(application)
+                ? R.string.db_checking : R.string.db_unconfigured);
     }
 
     @Override

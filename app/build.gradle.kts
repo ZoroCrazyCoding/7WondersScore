@@ -49,6 +49,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.livedata.core)
     implementation(libs.androidx.activity.compose)
+    implementation("com.google.code.gson:gson:2.11.0")
 
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")

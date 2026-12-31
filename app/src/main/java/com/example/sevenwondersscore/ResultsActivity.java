@@ -14,10 +14,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 
-import com.google.firebase.database.*;
-
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -26,22 +23,16 @@ import java.util.Locale;
 public class ResultsActivity extends AppCompatActivity {
 
     LinearLayout layoutResults;
-    DatabaseReference resultsRef;
-    private ValueEventListener resultsListener;
+    private String source;
     String gameType;
     ProgressBar progressBar;
     TextView tvNoData;
 
     @Override
-    protected void onDestroy() {
-        if (resultsListener != null) resultsRef.removeEventListener(resultsListener);
-        super.onDestroy();
-    }
-
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_results);
+        SyncPrompt.bind(this);
 
         // Toolbar
         Toolbar toolbar = findViewById(R.id.toolbar);
@@ -66,21 +57,23 @@ public class ResultsActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.progressBar);
         tvNoData = findViewById(R.id.tvNoData);
 
-        resultsRef = GameDatabase.results(this, gameType);
-        if (resultsRef == null) {
-            tvNoData.setText(R.string.db_setup_required);
-            tvNoData.setVisibility(View.VISIBLE);
-            return;
-        }
-
-        Log.d("ResultsActivity", "Loading results for: " + gameType);
-
-        loadResults();
+        CharSequence empty = tvNoData.getText();
+        GameStore.get(this).history(gameType).observe(this, page -> {
+            source = page.source;
+            invalidateOptionsMenu();
+            layoutResults.removeAllViews();
+            boolean loading = page.message == R.string.db_checking;
+            progressBar.setVisibility(loading ? View.VISIBLE : View.GONE);
+            tvNoData.setText(page.message == 0 ? empty : getText(page.message));
+            tvNoData.setVisibility(!loading && page.games.isEmpty() ? View.VISIBLE : View.GONE);
+            Collections.sort(page.games, (a, b) -> Long.compare(b.timestamp, a.timestamp));
+            for (GameResult game : page.games) addResultCard(game);
+        });
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        if (resultsRef == null) return false;
+        if (source == null) return false;
         // Aggiungi il pulsante Reset nella toolbar
         MenuItem resetItem = menu.add(Menu.NONE, 1, Menu.NONE, "Reset");
         resetItem.setIcon(android.R.drawable.ic_menu_delete);
@@ -98,13 +91,13 @@ public class ResultsActivity extends AppCompatActivity {
     public boolean onOptionsItemSelected(MenuItem item) {
         if(item.getItemId() == 1) {
             // Pulsante Reset premuto
-            showFirstConfirmationDialog();
+            showFirstConfirmationDialog(source);
             return true;
         }
         return super.onOptionsItemSelected(item);
     }
 
-    private void showFirstConfirmationDialog() {
+    private void showFirstConfirmationDialog(String originalSource) {
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Delete All Data")
                 .setMessage("Do you want to delete all data in game results?")
@@ -137,7 +130,7 @@ public class ResultsActivity extends AppCompatActivity {
                 positiveButton.setTextColor(Color.parseColor("#FFD700"));
                 positiveButton.setOnClickListener(v -> {
                     dialog.dismiss();
-                    DeletionPassword.confirm(this, this::deleteAllGameResults);
+                    DeletionPassword.confirm(this, () -> deleteAllGameResults(originalSource));
                 });
             }
             if (negativeButton != null) {
@@ -148,10 +141,10 @@ public class ResultsActivity extends AppCompatActivity {
         dialog.show();
     }
 
-    private void deleteAllGameResults() {
+    private void deleteAllGameResults(String originalSource) {
         progressBar.setVisibility(View.VISIBLE);
 
-        resultsRef.removeValue().addOnCompleteListener(task -> {
+        GameStore.get(this).delete(gameType, null, originalSource).addOnCompleteListener(task -> {
             progressBar.setVisibility(View.GONE);
 
             if(task.isSuccessful()) {
@@ -202,53 +195,6 @@ public class ResultsActivity extends AppCompatActivity {
         });
 
         dialog.show();
-    }
-
-    private void loadResults() {
-        progressBar.setVisibility(View.VISIBLE);
-        tvNoData.setVisibility(View.GONE);
-
-        resultsListener = resultsRef.addValueEventListener(new ValueEventListener() {
-            @Override
-            public void onDataChange(DataSnapshot snapshot) {
-                progressBar.setVisibility(View.GONE);
-                layoutResults.removeAllViews();
-
-                if (!snapshot.exists() || !snapshot.hasChildren()) {
-                    tvNoData.setVisibility(View.VISIBLE);
-                    return;
-                }
-
-                tvNoData.setVisibility(View.GONE);
-
-                // Raccogli tutti i risultati
-                List<GameResult> results = new ArrayList<>();
-                for(DataSnapshot gameSnap : snapshot.getChildren()){
-                    GameResult result = gameSnap.getValue(GameResult.class);
-                    if(result != null) {
-                        results.add(result);
-                    }
-                }
-
-                // Ordina per data (più recenti prima)
-                Collections.sort(results, (r1, r2) ->
-                        Long.compare(r2.getTimestamp(), r1.getTimestamp()));
-
-                // Crea le card per ogni risultato
-                for(GameResult result : results) {
-                    addResultCard(result);
-                }
-            }
-
-            @Override
-            public void onCancelled(DatabaseError error) {
-                progressBar.setVisibility(View.GONE);
-                Log.e("ResultsActivity", "Error loading results", error.toException());
-                Toast.makeText(ResultsActivity.this,
-                        "Error loading results: " + error.getMessage(),
-                        Toast.LENGTH_LONG).show();
-            }
-        });
     }
 
     private void addResultCard(GameResult result) {
@@ -323,6 +269,7 @@ public class ResultsActivity extends AppCompatActivity {
         card.setOnClickListener(v -> {
             Intent intent = new Intent(ResultsActivity.this, GameDetailActivity.class);
             intent.putExtra("gameResult", result);
+            intent.putExtra("source", source);
             intent.putExtra("gameType", gameType);
             startActivity(intent);
         });

@@ -79,6 +79,35 @@
             <TextView
                 style="@style/SettingsHeading"
                 android:layout_marginTop="24dp"
+                android:text="@string/local_storage" />
+
+            <CheckBox
+                android:id="@+id/saveLocally"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/local_enable"
+                android:textColor="@color/light_text"
+                android:buttonTint="@color/gold" />
+
+            <TextView
+                style="@style/DatabaseLabel"
+                android:text="@string/local_description" />
+
+            <TextView
+                android:id="@+id/localGameStatus"
+                style="@style/DatabaseLabel"
+                android:accessibilityLiveRegion="polite" />
+
+            <Button
+                android:id="@+id/reviewLocalGames"
+                style="@style/SettingsButton"
+                android:text="@string/sync_review"
+                android:visibility="gone" />
+
+            <TextView
+                style="@style/SettingsHeading"
+                android:layout_marginTop="24dp"
                 android:text="@string/deletion_password" />
 
             <TextView
